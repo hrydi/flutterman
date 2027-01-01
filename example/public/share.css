@@ -1,0 +1,9 @@
+:root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+body { max-width: 720px; margin: 40px auto; padding: 0 20px; }
+button, select, input { font: inherit; padding: 8px 12px; margin: 4px 4px 4px 0; max-width: 100%; }
+label { display: block; margin: 12px 0; }
+ul { list-style: none; padding: 0; }
+li { border-top: 1px solid #8885; padding: 12px 0; }
+.state { font-weight: 600; padding: 12px; border: 1px solid #8886; border-radius: 6px; }
+.note { opacity: .75; }
+.warn { color: light-dark(#a33a00, #ffb083); font-weight: 600; }

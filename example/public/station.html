@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stasiun Cetak</title>
+<link rel="stylesheet" href="/share.css">
+</head>
+<body>
+<h1>Stasiun Cetak</h1>
+<p>Masuk sebagai <strong id="user"></strong>. Biarkan halaman ini terbuka di jendela sendiri selama printer dibagikan.</p>
+<p class="state" id="state" role="status">Belum dibagikan</p>
+<label>Printer<br><select id="printer"></select></label>
+<label>Nama yang dilihat rekan kerja<br><input id="name" value="LX-310, meja Ani" maxlength="100"></label>
+<p>
+  <button id="start">Bagikan printer</button>
+  <button id="stop" disabled>Berhenti berbagi</button>
+</p>
+<h2>Pekerjaan terakhir</h2>
+<ul id="jobs"></ul>
+<script src="/flutterman.js"></script>
+<script src="/flutterman-share.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const user = query.get('user') || 'ani';
+$('user').textContent = user;
+
+const flutterman = new Flutterman({
+  certificate: async () => (await fetch('/api/certificate')).text(),
+  sign: async (message) => {
+    const response = await fetch('/api/sign', { method: 'POST', body: message });
+    if (!response.ok) throw new Error('Server menolak menandatangani.');
+    return response.text();
+  },
+  // Hanya untuk pengembangan, mis. ?ports=28282 untuk tool/dev_bridge.dart.
+  ...(query.get('ports') && { ports: query.get('ports').split(',').map(Number) }),
+});
+
+const labels = {
+  stopped: 'Belum dibagikan',
+  starting: 'Menghubungkan...',
+  ready: 'Aktif, menunggu pekerjaan',
+  printing: 'Mencetak',
+  'printer-unavailable': 'Printer tidak bisa dipakai',
+  'server-unavailable': 'Server tidak bisa dihubungi, mencoba lagi',
+  'taken-over': 'Dihentikan',
+};
+const jobLabels = {
+  waiting: 'Menunggu', claimed: 'Sedang dicetak', spooled: 'Terkirim ke printer', failed: 'Gagal',
+  uncertain: 'Perlu dicek', expired: 'Kedaluwarsa', cancelled: 'Dibatalkan',
+};
+
+const station = new FluttermanShare.Station({
+  baseUrl: '/api/print-share',
+  flutterman,
+  headers: () => ({ 'X-Demo-User': user }),
+  onState: (state, message) => {
+    $('state').textContent = labels[state] + (message ? `: ${message}` : '');
+    const running = !['stopped', 'taken-over'].includes(state);
+    $('start').disabled = running;
+    $('stop').disabled = !running;
+  },
+  onJob: () => setTimeout(refresh, 300),
+});
+
+function button(text, action) {
+  const element = document.createElement('button');
+  element.textContent = text;
+  element.onclick = () => action().then(refresh, show);
+  return element;
+}
+
+const show = (error) => { $('state').textContent = error.message; };
+
+async function refresh() {
+  if (!station.id) return;
+  const jobs = await station.jobs();
+  $('jobs').replaceChildren(...jobs.map((job) => {
+    const item = document.createElement('li');
+    const title = document.createElement('div');
+    title.textContent = `${job.title}, dari ${job.sender.name}`;
+    const status = document.createElement('div');
+    status.textContent = jobLabels[job.status] + (job.message ? `. ${job.message}` : '');
+    status.className = job.status === 'uncertain' ? 'warn' : 'note';
+    item.append(title, status);
+    if (job.status === 'uncertain') {
+      item.append(
+        button('Sudah tercetak', () => station.resolve(job.id, true)),
+        button('Tidak tercetak', () => station.resolve(job.id, false)),
+      );
+    }
+    item.append(button(`Blokir ${job.sender.name}`, () => station.setBlocked(job.sender.id, true)));
+    return item;
+  }));
+}
+
+$('start').onclick = () => station.start({ name: $('name').value, printer: $('printer').value }).then(refresh, show);
+$('stop').onclick = () => station.stop().then(() => $('jobs').replaceChildren(), show);
+setInterval(() => refresh().catch(() => {}), 5000);
+
+flutterman.printers().then((printers) => {
+  $('printer').replaceChildren(...printers.map((p) => new Option(p.name, p.name, p.isDefault, p.isDefault)));
+}, show);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "baseUrl": "http://localhost:8080/api/print-share",
+  "owner": { "X-Demo-User": "ani" },
+  "sender": { "X-Demo-User": "budi" },
+  "colleague": { "X-Demo-User": "citra" },
+  "outsider": { "X-Demo-User": "dodi" },
+  "senderId": "budi",
+  "document": { "id": "INV-001" },
+  "outsiderDocument": { "id": "INV-900" }
+}

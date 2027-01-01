@@ -3,6 +3,7 @@
 ## 1.2.0
 
 - Installer Windows, tanpa hak administrator.
+- SDK web untuk berbagi printer dengan rekan sekantor (`flutterman-share.js`).
 
 ## 1.1.0
 

@@ -97,6 +97,12 @@ dan Edge dapat meminta izin akses jaringan lokal saat pertama terhubung. Safari
 memblokir `ws://` dari HTTPS; untuk itu isi sertifikat TLS di Pengaturan dan
 pakai `secure: true`.
 
+## Berbagi printer
+
+Printer yang hanya tersambung ke satu PC (mis. LX-310 lewat USB) bisa dipakai
+rekan sekantor lewat web app, dengan backend apa pun. Lihat
+[docs/SHARE.md](docs/SHARE.md).
+
 ## Keamanan
 
 - Server hanya mendengarkan di 127.0.0.1 dan memeriksa header `Host` (anti DNS

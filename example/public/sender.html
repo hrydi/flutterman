@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cetak Faktur</title>
+<link rel="stylesheet" href="/share.css">
+</head>
+<body>
+<h1>Cetak Faktur</h1>
+<p>Masuk sebagai <strong id="user"></strong>. Halaman ini tidak membutuhkan Flutterman.</p>
+<label>Faktur<br>
+  <select id="document"><option>INV-001</option><option>INV-002</option></select>
+</label>
+<label>Printer<br><select id="station"></select></label>
+<p class="note" id="availability" role="status"></p>
+<p><button id="print" disabled>Cetak</button></p>
+<h2>Status</h2>
+<ul id="jobs" aria-live="polite"></ul>
+<script src="/flutterman-share.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const user = new URLSearchParams(location.search).get('user') || 'budi';
+$('user').textContent = user;
+
+const sender = new FluttermanShare.Sender({
+  baseUrl: '/api/print-share',
+  headers: () => ({ 'X-Demo-User': user }),
+});
+const labels = {
+  waiting: 'Menunggu printer', claimed: 'Sedang dicetak', spooled: 'Terkirim ke printer', failed: 'Gagal',
+  uncertain: 'Perlu dicek oleh pemilik printer', expired: 'Kedaluwarsa', cancelled: 'Dibatalkan',
+};
+let stations = [];
+
+function updateButton() {
+  const station = stations.find((s) => s.id === $('station').value);
+  $('print').disabled = !station || !station.online;
+  $('availability').textContent = !stations.length ? 'Belum ada printer yang dibagikan di kantor Anda.'
+    : station.online ? 'Printer aktif.'
+    : `Printer tidak aktif. Minta ${station.owner} membuka halaman Stasiun Cetak.`;
+}
+
+async function refresh() {
+  stations = await sender.stations();
+  const selected = $('station').value;
+  $('station').replaceChildren(...stations.map((s) =>
+    new Option(`${s.name} (${s.online ? 'aktif' : 'tidak aktif'})`, s.id, false, s.id === selected)));
+  updateButton();
+}
+
+$('station').onchange = updateButton;
+$('print').onclick = async () => {
+  const item = document.createElement('li');
+  const invoice = $('document').value;
+  item.textContent = `${invoice}: mengirim...`;
+  $('jobs').prepend(item);
+  const update = (text, job) => {
+    item.textContent = `${invoice}: ${text}`;
+    if (job && job.status === 'waiting') {
+      const cancel = document.createElement('button');
+      cancel.textContent = 'Batalkan';
+      cancel.onclick = () => sender.cancel(job.id).catch(() => {});
+      item.append(' ', cancel);
+    }
+  };
+  try {
+    const job = await sender.submit({ stationId: $('station').value, document: { id: invoice } });
+    await sender.watch(job.id, (j) => update(labels[j.status] + (j.message ? `. ${j.message}` : ''), j));
+  } catch (error) {
+    update(error.message);
+    refresh().catch(() => {});
+  }
+};
+refresh().catch((error) => { $('availability').textContent = error.message; });
+setInterval(() => refresh().catch(() => {}), 5000);
+</script>
+</body>
+</html>

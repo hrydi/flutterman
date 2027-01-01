@@ -3,11 +3,14 @@
 //
 // Kunci privat hanya ada di server. Di aplikasi nyata, /api/sign WAJIB berada
 // di belakang login dan memeriksa apakah pengguna boleh mencetak dokumen itu.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:basic_utils/basic_utils.dart';
+
+import 'print_share.dart';
 
 const origin = 'http://localhost:8080';
 
@@ -35,14 +38,25 @@ Future<void> main() async {
     keyFile.readAsStringSync(),
   );
 
+  final share = PrintShare(render: renderInvoice);
+
   const files = {
     '/': ('example/public/index.html', 'text/html'),
     '/flutterman.js': ('web_sdk/flutterman.js', 'text/javascript'),
+    '/flutterman-share.js': ('web_sdk/flutterman-share.js', 'text/javascript'),
+    '/stasiun': ('example/public/station.html', 'text/html'),
+    '/kirim': ('example/public/sender.html', 'text/html'),
+    '/share.css': ('example/public/share.css', 'text/css'),
   };
 
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8080);
   stdout.writeln('Contoh web: $origin');
   await for (final request in server) {
+    if (request.uri.path.startsWith('/api/print-share/')) {
+      // Tidak ditunggu: permintaan pekerjaan bisa tertahan 25 detik.
+      unawaited(handleShare(request, share));
+      continue;
+    }
     final response = request.response;
     final file = files[request.uri.path];
     if (request.method == 'GET' && file != null) {
@@ -86,4 +100,86 @@ bool _maySign(String message) {
   } on FormatException {
     return false;
   }
+}
+
+/// Pengguna contoh. Aplikasi nyata mengambilnya dari sesi login; header
+/// X-Demo-User di sini hanya agar beberapa orang bisa dicoba di satu browser.
+const demoUsers = {
+  'ani': ShareUser('ani', 'Ani', 'kantor-pusat'),
+  'budi': ShareUser('budi', 'Budi', 'kantor-pusat'),
+  'citra': ShareUser('citra', 'Citra', 'kantor-pusat'),
+  'dodi': ShareUser('dodi', 'Dodi', 'kantor-cabang'),
+};
+
+Future<void> handleShare(HttpRequest request, PrintShare share) async {
+  final response = request.response;
+  ShareReply reply;
+  final user = demoUsers[request.headers.value('x-demo-user')];
+  try {
+    final text = await utf8.decodeStream(request);
+    final body = text.isEmpty ? const <String, Object?>{} : jsonDecode(text);
+    if (user == null) {
+      reply = const ShareReply(401, {
+        'code': 'LOGIN_REQUIRED',
+        'message': 'Silakan login.',
+      });
+    } else if (body is Map<String, Object?>) {
+      reply = await share.handle(
+        user,
+        request.method,
+        request.uri.pathSegments.skip(2).toList(),
+        body,
+      );
+    } else {
+      throw const FormatException();
+    }
+  } on FormatException {
+    reply = const ShareReply(400, {
+      'code': 'BAD_REQUEST',
+      'message': 'Isi permintaan harus objek JSON.',
+    });
+  }
+  try {
+    response
+      ..statusCode = reply.status
+      ..headers.set('cache-control', 'no-store');
+    if (reply.body != null) {
+      response.headers.contentType = ContentType.json;
+      response.write(jsonEncode(reply.body));
+    }
+    await response.close();
+  } on IOException {
+    // Klien sudah pergi.
+  }
+}
+
+/// Faktur contoh sebagai teks ESC/P untuk LX-310 (9 pin, kertas 80 kolom).
+RenderedDocument? renderInvoice(ShareUser user, Object? document) {
+  const invoices = {
+    'INV-001': ('kantor-pusat', 'PT Maju Jaya', 1250000),
+    'INV-002': ('kantor-pusat', 'CV Sumber Rejeki', 480000),
+    'INV-900': ('kantor-cabang', 'UD Cabang', 99000),
+  };
+  final id = document is Map ? document['id'] : null;
+  final invoice = invoices[id];
+  if (invoice == null || invoice.$1 != user.group) return null;
+  final (_, customer, total) = invoice;
+  final line = '-' * 60;
+  final text = StringBuffer()
+    ..write('\x1b@') // reset
+    ..write('\x1bC\x21') // panjang halaman 33 baris (kertas continuous 1/2)
+    ..write('\x1bE') // tebal
+    ..writeln('FAKTUR $id\r')
+    ..write('\x1bF')
+    ..writeln('$line\r')
+    ..writeln('Kepada : $customer\r')
+    ..writeln('Total  : Rp $total\r')
+    ..writeln('$line\r')
+    ..writeln('Dicetak untuk ${user.name}\r')
+    ..write('\x0c'); // maju ke awal formulir berikutnya
+  return RenderedDocument('Faktur $id', {
+    'items': [
+      {'type': 'raw', 'data': base64.encode(latin1.encode(text.toString()))},
+    ],
+  });
 }

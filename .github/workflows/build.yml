@@ -71,7 +71,7 @@ jobs:
         run: bash tool/sign_update.sh dist "${GITHUB_REF_NAME#v}"
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-      - run: cp web_sdk/flutterman.js dist/ && cd dist && sha256sum * > SHA256SUMS.txt
+      - run: cp web_sdk/*.js dist/ && cd dist && sha256sum * > SHA256SUMS.txt
       - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "Flutterman $GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}
