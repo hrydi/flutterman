@@ -308,8 +308,11 @@ class ShareConformance {
     try {
       await _expectStatus(job, 'cancelled');
       _status(await _trySubmit(config.sender, station), 403);
-      if ((await _trySubmit(config.colleague, station)).status >= 300) {
-        throw const CheckFailed('Rekan lain ikut terblokir.');
+      final other = await _trySubmit(config.colleague, station);
+      if (other.status >= 300) {
+        throw CheckFailed(
+          'Rekan lain ikut ditolak: ${other.status} ${other.body}',
+        );
       }
     } finally {
       await set(false);

@@ -5,49 +5,35 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../example/print_share.dart';
 import '../example/server.dart';
-import '../tool/share/conformance.dart';
+import 'share_suite.dart';
 
 /// Server contoh harus lolos tes kesesuaian yang dipakai backend lain.
 void main() {
-  late HttpServer server;
-  late ShareConformance suite;
+  final servers = <bool, HttpServer>{};
 
-  // Batas waktu singkat agar kedaluwarsa bisa diuji sungguhan.
-  const window = Duration(seconds: 1);
-
-  setUp(() async {
-    final share = PrintShare(
-      render: renderInvoice,
-      onlineWindow: window,
-      jobExpiry: window,
-      reportTimeout: window,
-    );
-    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    server.listen((request) => unawaited(handleShare(request, share)));
-    suite = _suite(server.port);
+  setUpAll(() async {
+    for (final (short, share) in [
+      (false, PrintShare(render: renderInvoice)),
+      (
+        true,
+        PrintShare(
+          render: renderInvoice,
+          onlineWindow: shortLimit,
+          jobExpiry: shortLimit,
+          reportTimeout: shortLimit,
+        ),
+      ),
+    ]) {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) => unawaited(handleShare(request, share)));
+      servers[short] = server;
+    }
   });
-  tearDown(() async {
-    suite.close();
-    await server.close(force: true);
+  tearDownAll(() async {
+    for (final server in servers.values) {
+      await server.close(force: true);
+    }
   });
 
-  for (final name in _suite(0).checks.keys) {
-    test(name, () => suite.checks[name]!());
-  }
+  shareTests((short) => servers[short]!.port);
 }
-
-ShareConformance _suite(int port) => ShareConformance(
-  ConformanceConfig(
-    baseUrl: 'http://127.0.0.1:$port/api/print-share',
-    owner: const {'x-demo-user': 'ani'},
-    sender: const {'x-demo-user': 'budi'},
-    colleague: const {'x-demo-user': 'citra'},
-    outsider: const {'x-demo-user': 'dodi'},
-    senderId: 'budi',
-    document: const {'id': 'INV-001'},
-    outsiderDocument: const {'id': 'INV-900'},
-    expiry: const Duration(seconds: 1),
-    reportTimeout: const Duration(seconds: 1),
-    onlineWindow: const Duration(seconds: 1),
-  ),
-);

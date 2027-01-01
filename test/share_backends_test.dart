@@ -8,23 +8,20 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../tool/share/conformance.dart';
+import 'share_suite.dart';
 
-const _seconds = 2;
 const _backends = 'example/backends';
 
 void main() {
-  final node = Platform.environment['SHARE_TEST_NODE'] ?? 'node';
-  final php = Platform.environment['SHARE_TEST_PHP'] ?? 'php';
   _backend(
     'Node',
-    node,
+    Platform.environment['SHARE_TEST_NODE'] ?? 'node',
     probe: ['-e', "require('node:sqlite'); console.log('siap')"],
     arguments: (port) => ['$_backends/node/server.mjs'],
   );
   _backend(
     'PHP',
-    php,
+    Platform.environment['SHARE_TEST_PHP'] ?? 'php',
     probe: ['-r', "echo extension_loaded('pdo_sqlite') ? 'siap' : '';"],
     arguments: (port) => ['-S', '127.0.0.1:$port', '$_backends/php/index.php'],
   );
@@ -38,40 +35,41 @@ void _backend(
 }) {
   group(name, () {
     late Directory folder;
-    late Process server;
-    late ShareConformance suite;
+    final ports = <bool, int>{};
+    final servers = <Process>[];
 
     setUpAll(() async {
-      final free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-      final port = free.port;
-      await free.close();
       folder = Directory.systemTemp.createTempSync('flutterman-share');
-      server = await Process.start(
-        program,
-        arguments(port),
-        environment: {
-          'PORT': '$port',
-          'SHARE_DB': '${folder.path}/share.sqlite',
-          'SHARE_ONLINE_SECONDS': '$_seconds',
-          'SHARE_EXPIRY_SECONDS': '$_seconds',
-          'SHARE_REPORT_SECONDS': '$_seconds',
-        },
-      );
-      server.stdout.listen((_) {});
-      server.stderr.listen((_) {});
-      suite = _suite(port);
-      await _waitFor(port);
+      for (final short in [false, true]) {
+        final free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final port = ports[short] = free.port;
+        await free.close();
+        final server = await Process.start(
+          program,
+          arguments(port),
+          environment: {
+            'PORT': '$port',
+            'SHARE_DB': '${folder.path}/share-$short.sqlite',
+            if (short)
+              for (final limit in ['ONLINE', 'EXPIRY', 'REPORT'])
+                'SHARE_${limit}_SECONDS': '${shortLimit.inSeconds}',
+          },
+        );
+        server.stdout.listen((_) {});
+        server.stderr.listen((_) {});
+        servers.add(server);
+        await _waitFor(port);
+      }
     });
     tearDownAll(() async {
-      suite.close();
-      server.kill();
-      await server.exitCode;
+      for (final server in servers) {
+        server.kill();
+        await server.exitCode;
+      }
       folder.deleteSync(recursive: true);
     });
 
-    for (final check in _suite(0).checks.keys) {
-      test(check, () => suite.checks[check]!());
-    }
+    shareTests((short) => ports[short]!);
   }, skip: _ready(program, probe) ? false : '$name tidak tersedia');
 }
 
@@ -95,19 +93,3 @@ Future<void> _waitFor(int port) async {
     }
   }
 }
-
-ShareConformance _suite(int port) => ShareConformance(
-  ConformanceConfig(
-    baseUrl: 'http://127.0.0.1:$port/api/print-share',
-    owner: const {'x-demo-user': 'ani'},
-    sender: const {'x-demo-user': 'budi'},
-    colleague: const {'x-demo-user': 'citra'},
-    outsider: const {'x-demo-user': 'dodi'},
-    senderId: 'budi',
-    document: const {'id': 'INV-001'},
-    outsiderDocument: const {'id': 'INV-900'},
-    expiry: const Duration(seconds: _seconds),
-    reportTimeout: const Duration(seconds: _seconds),
-    onlineWindow: const Duration(seconds: _seconds),
-  ),
-);

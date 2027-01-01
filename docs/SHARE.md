@@ -146,7 +146,8 @@ dart run tool/share_conformance.dart konfigurasi.json
 
 Jalankan di server uji: tes ini membuat stasiun dan pekerjaan sungguhan. Untuk
 menguji batas waktu, pasang batas singkat di server lalu isi `expirySeconds`,
-`reportTimeoutSeconds`, dan `onlineWindowSeconds`.
+`reportTimeoutSeconds`, dan `onlineWindowSeconds`. Jangan terlalu singkat: di server
+lambat, stasiun bisa keburu offline di tengah tes lain. 10 detik biasanya cukup.
 
 ## Catatan pemakaian
 
