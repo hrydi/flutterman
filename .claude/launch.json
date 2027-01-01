@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "contoh-web", "runtimeExecutable": "dart", "runtimeArgs": ["run", "example/server.dart"], "port": 8080 },
+    { "name": "dev-bridge", "runtimeExecutable": "dart", "runtimeArgs": ["run", "tool/dev_bridge.dart"], "port": 28181 }
+  ]
+}

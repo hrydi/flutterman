@@ -1,0 +1,68 @@
+# Setiap push: analisis, tes, dan build tiga OS.
+# Push tag vX.Y.Z (sama dengan versi di pubspec.yaml): terbitkan GitHub Release.
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: windows }
+          - { os: macos-latest, target: macos }
+          - { os: ubuntu-latest, target: linux }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag harus sama dengan versi pubspec
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME, pubspec $version"; exit 1; }
+      - if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libayatana-appindicator3-dev
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, flutter-version: 3.47.2 }
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build ${{ matrix.target }} --release
+      - run: mkdir dist
+      - name: Kemas Windows
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: ./tool/package_windows.ps1 -Output dist/flutterman-windows-x64.zip
+      - name: Kemas macOS
+        if: matrix.target == 'macos'
+        run: ditto -c -k --keepParent build/macos/Build/Products/Release/flutterman.app dist/flutterman-macos.zip
+      - name: Kemas Linux
+        if: matrix.target == 'linux'
+        run: tar -czf dist/flutterman-linux-x64.tar.gz -C build/linux/x64/release --transform 's/^bundle/flutterman/' bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flutterman-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - run: cp web_sdk/flutterman.js dist/ && cd dist && sha256sum * > SHA256SUMS.txt
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "Flutterman $GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}

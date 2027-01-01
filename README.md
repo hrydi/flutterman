@@ -1,0 +1,117 @@
+# Flutterman
+
+Aplikasi desktop (Windows, macOS, Linux) yang membuat aplikasi web bisa mencetak
+langsung tanpa dialog cetak, seperti QZ Tray. Situs terhubung lewat WebSocket
+lokal, dan setiap perintah wajib bertanda tangan digital.
+
+```
+Halaman web ──ws://127.0.0.1:28181──> Flutterman ──> spooler OS ──> printer
+     └── minta tanda tangan ──> backend web (pemegang kunci privat)
+```
+
+## Menjalankan
+
+```
+flutter pub get
+flutter run -d windows        # atau macos / linux
+flutter build windows         # hasil: build/windows/x64/runner/Release
+```
+
+Setiap OS harus dibangun di OS itu sendiri. Kebutuhan tambahan:
+
+| OS | Kebutuhan |
+|---|---|
+| Windows | Visual Studio / Build Tools dengan "Desktop development with C++", Developer Mode aktif |
+| macOS | Xcode. Sandbox dimatikan, jadi distribusi lewat Developer ID + notarisasi, bukan App Store |
+| Linux | `libgtk-3-dev libayatana-appindicator3-dev cups-client`. GNOME perlu ekstensi AppIndicator |
+
+## Mencoba contoh web
+
+```
+dart run example/server.dart      # http://localhost:8080, sertifikat dibuat otomatis
+```
+
+Buka Flutterman, impor `example/keys/certificate.pem` di halaman **Sertifikat**,
+lalu tekan **Hubungkan** di halaman contoh dan pilih **Selalu izinkan**.
+
+Tanpa printer, jalankan `dart run tool/dev_bridge.dart` sebagai pengganti
+aplikasi desktop. Hasil cetak ditulis ke `build/dev_prints`.
+
+## Memasang di aplikasi web
+
+1. Buat kunci dan sertifikat:
+
+   ```
+   openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 825 -keyout private-key.pem -out certificate.pem -subj "/CN=Nama Aplikasi"
+   ```
+
+2. Simpan `private-key.pem` **hanya di server**. Buat endpoint yang menandatangani
+   pesan dengan RSA PKCS#1 v1.5 SHA-256 dan mengembalikan base64:
+
+   ```php
+   openssl_sign($message, $signature, $privateKey, OPENSSL_ALGO_SHA256);
+   echo base64_encode($signature);
+   ```
+
+   Endpoint ini wajib di belakang login dan wajib memeriksa isi pesan (lihat
+   `_maySign` di [example/server.dart](example/server.dart)). Endpoint yang
+   menandatangani apa saja membuat seluruh pengamanan ini percuma.
+
+3. Muat [web_sdk/flutterman.js](web_sdk/flutterman.js):
+
+   ```js
+   const fm = new Flutterman({
+     certificate: () => fetch('/api/certificate').then((r) => r.text()),
+     sign: (message) => fetch('/api/sign', { method: 'POST', body: message }).then((r) => r.text()),
+   });
+
+   await fm.printers();
+   await fm.print({
+     printer: 'Kasir',                       // kosong = printer default
+     copies: 1,
+     paper: { widthMm: 100, heightMm: 50 },  // opsional, untuk pdf dan image
+     items: [{ type: 'raw', data: '^XA^FO40,40^FDHalo^FS^XZ' }],
+   });
+   ```
+
+   `type`: `raw` (ESC/POS, ZPL, TSPL, ...), `pdf`, `image` (PNG/JPEG).
+   HTML belum didukung; ubah dulu menjadi PDF.
+
+4. Bagikan `certificate.pem` ke pengguna untuk diimpor. Untuk banyak aplikasi,
+   impor satu CA internal saja dan terbitkan sertifikat tiap situs dari CA itu.
+
+Halaman web harus HTTPS atau localhost (syarat Web Crypto di browser). Chrome
+dan Edge dapat meminta izin akses jaringan lokal saat pertama terhubung. Safari
+memblokir `ws://` dari HTTPS; untuk itu isi sertifikat TLS di Pengaturan dan
+pakai `secure: true`.
+
+## Keamanan
+
+- Server hanya mendengarkan di 127.0.0.1 dan memeriksa header `Host` (anti DNS
+  rebinding) serta `Origin`.
+- Handshake membuktikan kepemilikan kunci privat atas nonce acak server, terikat
+  ke origin halaman. Dialog izin muncul hanya setelah bukti itu sah.
+- Tiap perintah bertanda tangan, terikat sesi, bernomor urut (anti replay), dan
+  berlaku 60 detik. Hash tiap dokumen ikut ditandatangani.
+- Izin permanen hanya untuk sertifikat yang diimpor atau terbitan CA yang
+  diimpor. Mode **Hanya sertifikat tepercaya** menolak sisanya tanpa bertanya.
+- Mencabut izin atau sertifikat langsung memutus sesi aktif.
+- Log `audit.jsonl` mencatat kejadian, tanpa isi dokumen.
+
+Batasnya: program lain yang berjalan sebagai pengguna yang sama bisa mengubah
+berkas pengaturan atau mencetak sendiri. Pencabutan sertifikat (CRL/OCSP) tidak
+diperiksa; hapus sertifikatnya dari aplikasi.
+
+Spesifikasi pesan: [docs/PROTOCOL.md](docs/PROTOCOL.md).
+
+## Struktur
+
+| Folder | Isi |
+|---|---|
+| `lib/core` | Dart murni: protokol, keamanan, server, antrean, spooler |
+| `lib/platform` | Tray, autostart, satu proses, PDF Windows |
+| `lib/app`, `lib/ui` | Perangkaian aplikasi dan tampilan |
+| `web_sdk`, `example` | SDK browser dan contoh aplikasi web |
+
+`flutter test` menjalankan semua tes, termasuk skenario serangan.
+`dart run tool/make_icons.dart` membuat ulang ikon.

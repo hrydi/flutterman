@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contoh Flutterman</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+  body { max-width: 640px; margin: 40px auto; padding: 0 20px; }
+  button, select { font: inherit; padding: 8px 12px; margin: 4px 4px 4px 0; max-width: 100%; }
+  pre { padding: 12px; border: 1px solid #8886; border-radius: 6px; white-space: pre-wrap; min-height: 120px; }
+</style>
+</head>
+<body>
+<h1>Contoh cetak langsung</h1>
+<p><button id="connect">Hubungkan</button></p>
+<p><label>Printer<br><select id="printer"><option value="">Printer default</option></select></label></p>
+<p>
+  <button data-print="escpos">Struk ESC/POS</button>
+  <button data-print="zpl">Label ZPL</button>
+  <button data-print="image">Gambar PNG</button>
+  <label>PDF: <input type="file" id="pdf" accept="application/pdf"></label>
+</p>
+<pre id="log" role="log"></pre>
+<script src="/flutterman.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const log = (text) => { $('log').textContent += text + '\n'; };
+
+const fm = new Flutterman({
+  certificate: async () => (await fetch('/api/certificate')).text(),
+  sign: async (message) => {
+    const response = await fetch('/api/sign', { method: 'POST', body: message });
+    if (!response.ok) throw new Error('Server menolak menandatangani.');
+    return response.text();
+  },
+  onDisconnect: () => log('Terputus.'),
+});
+
+async function attempt(label, action) {
+  try { log(label + ': ' + JSON.stringify(await action())); }
+  catch (error) { log(label + ' gagal: ' + (error.code || '') + ' ' + error.message); }
+}
+
+const print = (label, items, extra) =>
+  attempt(label, () => fm.print({ printer: $('printer').value || undefined, jobName: label, items, ...extra }));
+
+$('connect').onclick = () => attempt('Hubungkan', async () => {
+  const printers = await fm.printers();
+  $('printer').replaceChildren(new Option('Printer default', ''), ...printers.map((p) => new Option(p.name, p.name)));
+  return printers.length + ' printer';
+});
+
+const samples = {
+  escpos: () => print('Struk', [{ type: 'raw', data: '\x1b@\x1ba\x01TOKO CONTOH\n\x1ba\x00Kopi        15.000\nTotal       15.000\n\n\n\x1dV\x00' }]),
+  zpl: () => print('Label', [{ type: 'raw', data: '^XA^FO40,40^A0N,40,40^FDHalo Flutterman^FS^XZ' }]),
+  image: async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 400, height: 200 });
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 400, 200);
+    g.fillStyle = '#000'; g.font = '32px sans-serif'; g.fillText('Gambar contoh', 40, 110);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    return print('Gambar', [{ type: 'image', data: blob }], { paper: { widthMm: 100, heightMm: 50 } });
+  },
+};
+document.querySelectorAll('[data-print]').forEach((b) => { b.onclick = samples[b.dataset.print]; });
+$('pdf').onchange = (event) => {
+  const file = event.target.files[0];
+  if (file) print(file.name, [{ type: 'pdf', data: file }]);
+  event.target.value = '';
+};
+</script>
+</body>
+</html>
