@@ -20,7 +20,7 @@ jobs:
           - { os: ubuntu-latest, target: linux }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Tag harus sama dengan versi pubspec
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -29,9 +29,9 @@ jobs:
           test "v$version" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME, pubspec $version"; exit 1; }
       - if: matrix.target == 'linux'
         run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libayatana-appindicator3-dev
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with: { channel: stable, flutter-version: 3.47.2 }
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
       - run: flutter build ${{ matrix.target }} --release
@@ -46,7 +46,7 @@ jobs:
       - name: Kemas Linux
         if: matrix.target == 'linux'
         run: tar -czf dist/flutterman-linux-x64.tar.gz -C build/linux/x64/release --transform 's/^bundle/flutterman/' bundle
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flutterman-${{ matrix.target }}
           path: dist/*
@@ -59,8 +59,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: dist, merge-multiple: true }
       - run: cp web_sdk/flutterman.js dist/ && cd dist && sha256sum * > SHA256SUMS.txt
       - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "Flutterman $GITHUB_REF_NAME"

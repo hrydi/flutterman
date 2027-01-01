@@ -95,6 +95,13 @@ class PrintRequest {
     }
     if (items.isEmpty) throw _bad('Tidak ada yang dicetak.');
 
+    final rawBytes = items
+        .where((i) => i.type == ContentType.raw)
+        .fold<int>(0, (sum, i) => sum + i.data.length);
+    if (rawBytes * copies > maxRawBytes) {
+      throw _bad('Data raw dikali jumlah salinan melebihi 64 MB.');
+    }
+
     final name = sanitizeText(params.optional<String>('jobName') ?? '');
     return PrintRequest(
       items: items,
@@ -104,6 +111,11 @@ class PrintRequest {
       paper: paper,
     );
   }
+
+  /// Mencegah salinan melipatgandakan pemakaian memori.
+  static const maxRawBytes = 64 * 1024 * 1024;
+
+  int get byteCount => items.fold(0, (sum, i) => sum + i.data.length);
 
   final List<PrintItem> items;
   final String? printer;
@@ -147,4 +159,7 @@ class PrintJob {
   final DateTime createdAt;
   JobStatus status = JobStatus.queued;
   String? error;
+
+  /// Rincian teknis, tidak dikirim ke situs.
+  String? errorDetail;
 }

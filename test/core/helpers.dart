@@ -61,6 +61,7 @@ class FakeBackend implements PrinterBackend {
   final raw = <(String, String)>[];
   final pdf = <(String, int, PaperSize?)>[];
   String? failure;
+  String? failureDetail;
 
   @override
   Future<List<PrinterInfo>> listPrinters() async => const [
@@ -70,7 +71,8 @@ class FakeBackend implements PrinterBackend {
 
   @override
   Future<void> printRaw(String printer, Uint8List data, String jobName) async {
-    if (failure case final message?) throw PrinterException(message);
+    if (failure case final message?)
+      throw PrinterException(message, detail: failureDetail);
     raw.add((printer, utf8.decode(data)));
   }
 

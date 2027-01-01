@@ -151,6 +151,10 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SectionTitle('Log keamanan'),
         SelectableText(controller.bridge.audit.file.path),
+        const SizedBox(height: 4),
+        SelectableText(
+          'Percobaan yang ditolak: ${controller.bridge.rejected.file.path}',
+        ),
       ],
     );
   }

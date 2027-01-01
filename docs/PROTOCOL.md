@@ -12,7 +12,9 @@ FLUTTERMAN-V1\n<AUTH|CALL>\n<payload>
 ```
 
 `payload` adalah **string** JSON yang dikirim persis seperti saat
-ditandatangani, jadi tidak ada aturan kanonikalisasi. Kunci RSA 2048-8192 bit.
+ditandatangani, jadi tidak ada aturan kanonikalisasi. Kunci RSA 2048-8192 bit
+dengan eksponen publik 65537 (nilai lain sampai 32 bit diterima, yang lebih kecil
+ditolak).
 
 ## Alur
 
@@ -64,6 +66,8 @@ state, interactive}`. `state`: `ready`, `paused`, `offline`, `error`, `unknown`.
 Hasil: `{jobId, printer, status:"spooled"}`. `spooled` berarti diterima spooler,
 bukan bukti kertas sudah keluar.
 
+Gambar maksimal 40 megapiksel. Data `raw` dikali `copies` maksimal 64 MB.
+
 ## Kode kesalahan
 
 | Kode | Sesi ditutup |
@@ -73,5 +77,5 @@ bukan bukti kertas sudah keluar.
 | `MESSAGE_EXPIRED`, `BAD_REQUEST` | Saat handshake, atau bila bentuk pesannya rusak |
 | `BUSY`, `UNKNOWN_CALL`, `PRINTER_NOT_FOUND`, `PRINT_FAILED`, `INTERNAL_ERROR` | Tidak |
 
-Batas: 48 MB per pesan (sekitar 36 MB dokumen), 16 perintah berjalan per sesi,
+Batas: 64 KB total sebelum `ready`, 48 MB per pesan (sekitar 36 MB dokumen), 16 perintah berjalan per sesi,
 16 koneksi per situs, 64 total.

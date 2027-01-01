@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterman/app/app_controller.dart';
 import 'package:flutterman/core/security/access_controller.dart';
 import 'package:flutterman/ui/app.dart';
+import 'package:flutterman/ui/approval_view.dart';
 
 import 'core/helpers.dart';
 
@@ -48,29 +49,78 @@ void main() {
     tester,
   ) async {
     await pump(tester, const Size(720, 520));
-    Future<Decision> ask({required bool trusted}) =>
-        controller.bridge.access.prompt(
-          ApprovalRequest(
-            origin: 'https://toko.test',
-            certificate: site.certificate,
-            trusted: trusted,
-          ),
-          Completer<void>().future,
-        );
+    Future<Decision> ask({
+      required bool trusted,
+      String origin = 'https://toko.test',
+    }) => controller.bridge.access.prompt(
+      ApprovalRequest(
+        origin: origin,
+        certificate: site.certificate,
+        trusted: trusted,
+      ),
+      Completer<void>().future,
+    );
 
     var decision = ask(trusted: false);
     await tester.pump();
     expect(find.text('https://toko.test'), findsOneWidget);
     expect(find.text('Selalu izinkan'), findsNothing);
+    await tester.pump(ApprovalView.allowDelay);
     await tester.tap(find.text('Izinkan sekali'));
     expect(await decision, Decision.allowOnce);
 
+    decision = ask(trusted: true, origin: 'http://toko.test');
+    await tester.pump();
+    expect(find.text('Selalu izinkan'), findsNothing, reason: 'HTTP');
+    await tester.tap(find.text('Tolak'));
+    expect(await decision, Decision.deny);
+
     decision = ask(trusted: true);
     await tester.pump();
+    await tester.pump(ApprovalView.allowDelay);
     await tester.tap(find.text('Selalu izinkan'));
     expect(await decision, Decision.allowAlways);
     await tester.pump();
     expect(find.text('https://toko.test'), findsNothing);
+  });
+
+  testWidgets('klik sesaat setelah dialog muncul tidak memberi izin', (
+    tester,
+  ) async {
+    await pump(tester, const Size(720, 520));
+    Decision? decision;
+    Future<void> ask() => controller.bridge.access
+        .prompt(
+          ApprovalRequest(
+            origin: 'https://jebakan.test',
+            certificate: site.certificate,
+            trusted: true,
+          ),
+          Completer<void>().future,
+        )
+        .then((d) => decision = d);
+
+    unawaited(ask());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Izinkan sekali'));
+    await tester.tap(find.text('Selalu izinkan'));
+    await tester.pump();
+    expect(decision, isNull);
+
+    // Dialog berikutnya dalam antrean juga memulai jeda dari awal.
+    unawaited(ask());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Tolak'));
+    await tester.pump();
+    expect(decision, Decision.deny);
+    decision = null;
+    await tester.pump();
+    await tester.tap(find.text('Izinkan sekali'));
+    await tester.pump();
+    expect(decision, isNull);
+    await tester.tap(find.text('Tolak'));
+    await tester.pump();
   });
 
   testWidgets('tanpa jawaban dianggap ditolak', (tester) async {

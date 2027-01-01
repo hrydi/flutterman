@@ -66,7 +66,7 @@ class DesktopShell with WindowListener {
 
   Future<void> quit() async {
     await controller.stop();
-    await controller.bridge.audit.flush();
+    await controller.bridge.flushLogs();
     if (_trayReady) await _tray.dispose();
     await instance.release();
     await windowManager.setPreventClose(false);

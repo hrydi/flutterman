@@ -4,11 +4,13 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'image_guard.dart';
 import 'print_models.dart';
 
 /// Gambar PNG/JPEG satu halaman, diperkecil agar muat. Default kertas A4.
 Future<Uint8List> imageToPdf(Uint8List image, PaperSize? paper) =>
     Isolate.run(() {
+      final safe = guardImage(image);
       final format = paper == null
           ? PdfPageFormat.a4
           : PdfPageFormat(
@@ -21,7 +23,7 @@ Future<Uint8List> imageToPdf(Uint8List image, PaperSize? paper) =>
             pageFormat: format,
             margin: pw.EdgeInsets.zero,
             build: (_) => pw.Center(
-              child: pw.Image(pw.MemoryImage(image), fit: pw.BoxFit.contain),
+              child: pw.Image(pw.MemoryImage(safe), fit: pw.BoxFit.contain),
             ),
           ),
         );

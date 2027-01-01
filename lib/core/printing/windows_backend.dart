@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import '../system_path.dart';
 import 'print_models.dart';
 import 'printer_backend.dart';
 
@@ -82,7 +83,7 @@ typedef _HandleNative = Int32 Function(IntPtr);
 typedef _HandleDart = int Function(int);
 
 class _Winspool {
-  static final _spool = DynamicLibrary.open('winspool.drv');
+  static final _spool = DynamicLibrary.open(systemPath('winspool.drv'));
 
   static final _enumPrinters = _spool
       .lookupFunction<

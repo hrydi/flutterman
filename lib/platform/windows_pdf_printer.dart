@@ -31,7 +31,7 @@ Future<void> printPdfOnWindows(
         usePrinterSettings: paper == null,
       );
     } catch (error) {
-      throw PrinterException('PDF gagal dicetak: $error');
+      throw PrinterException('PDF gagal dicetak.', detail: '$error');
     }
     if (!accepted) throw const PrinterException('Printer menolak PDF.');
   }

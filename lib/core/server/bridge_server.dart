@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:crypto/crypto.dart' as crypto;
 
 import '../audit_log.dart';
 import '../printing/print_service.dart';
 import '../security/access_controller.dart';
 import '../settings.dart';
+import 'guarded_socket.dart';
 import 'session.dart';
 
 class BridgeServerException implements Exception {
@@ -20,6 +24,7 @@ class BridgeServer {
     required this.access,
     required this.printService,
     required this.audit,
+    required this.rejected,
     required this.onChanged,
     this.limits = const SessionLimits(),
     this.clock,
@@ -31,6 +36,10 @@ class BridgeServer {
   final AccessController access;
   final PrintService printService;
   final AuditLog audit;
+
+  /// Kejadian dari situs yang belum diizinkan. Dipisah supaya situs asing tidak
+  /// bisa menggusur catatan penting di [audit].
+  final AuditLog rejected;
   final void Function() onChanged;
   final SessionLimits limits;
   final DateTime Function()? clock;
@@ -124,7 +133,7 @@ class BridgeServer {
         try {
           await _accept(request);
         } catch (error) {
-          audit.record('connection.failed', {'detail': '$error'});
+          rejected.record('connection.failed', {'detail': '$error'});
         }
       });
   }
@@ -145,25 +154,49 @@ class BridgeServer {
             _maxConnectionsPerOrigin) {
       status = HttpStatus.tooManyRequests;
     } else {
-      final socket = await WebSocketTransformer.upgrade(
-        request,
-        // Tanpa kompresi: mencegah bom dekompresi.
-        compression: CompressionOptions.compressionOff,
+      final guard = SocketGuard(
+        maxAuthBytes: limits.maxAuthBytes,
+        maxMessageBytes: limits.maxMessageBytes,
       );
-      _open(socket, origin);
+      _open(await _upgrade(request, guard), origin, guard);
       return;
     }
     request.response.statusCode = status;
     await request.response.close();
   }
 
-  void _open(WebSocket socket, String origin) {
+  /// Handshake ditulis sendiri agar [guard] bisa disisipkan di bawah WebSocket.
+  Future<WebSocket> _upgrade(HttpRequest request, SocketGuard guard) async {
+    const magic = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+    final key = request.headers.value('sec-websocket-key')!;
+    final accept = base64.encode(
+      crypto.sha1.convert(ascii.encode('$key$magic')).bytes,
+    );
+    final response = request.response
+      ..statusCode = HttpStatus.switchingProtocols
+      ..contentLength = 0;
+    response.headers
+      ..set(HttpHeaders.connectionHeader, 'Upgrade')
+      ..set(HttpHeaders.upgradeHeader, 'websocket')
+      ..set('sec-websocket-accept', accept);
+    final socket = await response.detachSocket();
+    return WebSocket.fromUpgradedSocket(
+      GuardedSocket(socket, guard),
+      serverSide: true,
+      // Tanpa kompresi: mencegah bom dekompresi.
+      compression: CompressionOptions.compressionOff,
+    );
+  }
+
+  void _open(WebSocket socket, String origin, SocketGuard guard) {
     final session = BridgeSession(
       socket: socket,
+      guard: guard,
       origin: origin,
       access: access,
       printService: printService,
       audit: audit,
+      rejected: rejected,
       limits: limits,
       onChanged: onChanged,
       clock: clock,
@@ -183,6 +216,7 @@ class BridgeServer {
     final uri = Uri.tryParse(values.single);
     if (uri == null || uri.host.isEmpty) return null;
     if (uri.scheme != 'https' && uri.scheme != 'http') return null;
+    if (values.single.length > 300) return null;
     return uri.origin.toLowerCase();
   }
 }

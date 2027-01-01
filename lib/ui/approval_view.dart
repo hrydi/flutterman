@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/security/access_controller.dart';
 import 'widgets.dart';
 
 /// Persetujuan pertama untuk sebuah situs.
-class ApprovalView extends StatelessWidget {
+class ApprovalView extends StatefulWidget {
   const ApprovalView({
     super.key,
     required this.request,
@@ -14,8 +16,40 @@ class ApprovalView extends StatelessWidget {
   final ApprovalRequest request;
   final void Function(Decision decision) onDecision;
 
+  /// Dialog muncul atas kemauan situs, jadi klik yang sedang berlangsung tidak
+  /// boleh langsung menjadi izin. Menolak tetap bisa kapan saja.
+  static const allowDelay = Duration(milliseconds: 1500);
+
+  @override
+  State<ApprovalView> createState() => _ApprovalViewState();
+}
+
+class _ApprovalViewState extends State<ApprovalView> {
+  late final Timer _timer;
+  bool _canAllow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(
+      ApprovalView.allowDelay,
+      () => setState(() => _canAllow = true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  VoidCallback? _allow(Decision decision) =>
+      _canAllow ? () => widget.onDecision(decision) : null;
+
   @override
   Widget build(BuildContext context) {
+    final request = widget.request;
+    final onDecision = widget.onDecision;
     final theme = Theme.of(context);
     final certificate = request.certificate;
     final details = [
@@ -42,7 +76,7 @@ class ApprovalView extends StatelessWidget {
       if (request.insecureOrigin)
         const ErrorNote(
           'Situs ini memakai HTTP. Halamannya bisa diubah pihak lain '
-          'di jaringan.',
+          'di jaringan, jadi izinnya tidak bisa disimpan.',
         ),
       const SizedBox(height: 16),
       _row(context, 'Sertifikat', certificate.subject),
@@ -59,13 +93,13 @@ class ApprovalView extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children: [
-        if (request.trusted)
+        if (request.canRemember)
           FilledButton(
-            onPressed: () => onDecision(Decision.allowAlways),
+            onPressed: _allow(Decision.allowAlways),
             child: const Text('Selalu izinkan'),
           ),
         OutlinedButton(
-          onPressed: () => onDecision(Decision.allowOnce),
+          onPressed: _allow(Decision.allowOnce),
           child: const Text('Izinkan sekali'),
         ),
         OutlinedButton(

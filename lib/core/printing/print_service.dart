@@ -18,6 +18,9 @@ class PrintService {
 
   static const _historyLimit = 200;
 
+  /// Dokumen yang boleh menunggu di memori, gabungan semua situs.
+  static const maxPendingBytes = 256 * 1024 * 1024;
+
   final PrinterBackend backend;
   final AuditLog audit;
   final String? Function() preferredPrinter;
@@ -26,6 +29,7 @@ class PrintService {
   final List<PrintJob> _history = [];
   final Map<String, Future<void>> _tails = {};
   int _nextId = 1;
+  int _pendingBytes = 0;
 
   /// Terbaru lebih dulu.
   List<PrintJob> get history => List.unmodifiable(_history);
@@ -43,6 +47,22 @@ class PrintService {
     PrintRequest request, {
     required String source,
   }) async {
+    final size = request.byteCount;
+    if (_pendingBytes + size > maxPendingBytes) {
+      throw const BridgeException(
+        ErrorCode.busy,
+        'Terlalu banyak dokumen menunggu dicetak.',
+      );
+    }
+    _pendingBytes += size;
+    try {
+      return await _submit(request, source);
+    } finally {
+      _pendingBytes -= size;
+    }
+  }
+
+  Future<PrintJob> _submit(PrintRequest request, String source) async {
     final printers = await listPrinters();
     // Nama wajib cocok persis dengan printer terpasang; nama bebas dari situs
     // tidak pernah diteruskan ke sistem operasi.
@@ -115,6 +135,11 @@ class PrintService {
     } on PrinterException catch (error) {
       job
         ..status = JobStatus.failed
+        ..error = error.message
+        ..errorDetail = error.detail;
+    } on BridgeException catch (error) {
+      job
+        ..status = JobStatus.failed
         ..error = error.message;
     } catch (error) {
       audit.record('print.exception', {'job': job.id, 'detail': '$error'});
@@ -128,8 +153,9 @@ class PrintService {
       'printer': job.printer,
       'name': job.name,
       'copies': request.copies,
-      'bytes': request.items.fold<int>(0, (sum, i) => sum + i.data.length),
+      'bytes': request.byteCount,
       'error': ?job.error,
+      'detail': ?job.errorDetail,
     });
     onChanged();
   }

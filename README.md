@@ -94,13 +94,24 @@ pakai `secure: true`.
 - Tiap perintah bertanda tangan, terikat sesi, bernomor urut (anti replay), dan
   berlaku 60 detik. Hash tiap dokumen ikut ditandatangani.
 - Izin permanen hanya untuk sertifikat yang diimpor atau terbitan CA yang
-  diimpor. Mode **Hanya sertifikat tepercaya** menolak sisanya tanpa bertanya.
+  diimpor, di halaman HTTPS atau localhost. Mode **Hanya sertifikat tepercaya** menolak sisanya tanpa bertanya.
 - Mencabut izin atau sertifikat langsung memutus sesi aktif.
-- Log `audit.jsonl` mencatat kejadian, tanpa isi dokumen.
+- Tombol izin baru aktif 1,5 detik setelah dialog muncul. Subdomain dihitung
+  sebagai satu situs, dan setelah tiga penolakan dalam 10 menit, situs dengan
+  sertifikat tak dikenal ditolak tanpa dialog.
+- Ukuran pesan, gambar, dan antrean dibatasi sebelum ditampung di memori.
+- Log `audit.jsonl` mencatat kejadian, tanpa isi dokumen. Percobaan situs yang
+  belum diizinkan masuk ke `rejected.jsonl`.
 
 Batasnya: program lain yang berjalan sebagai pengguna yang sama bisa mengubah
-berkas pengaturan atau mencetak sendiri. Pencabutan sertifikat (CRL/OCSP) tidak
+berkas pengaturan atau mencetak sendiri. Program lokal juga bisa menduduki port
+Flutterman lebih dulu lalu membaca dokumen yang dikirim halaman web; browser
+tidak punya cara membedakannya, jadi jangan andalkan Flutterman di komputer yang
+sudah terinfeksi atau dipakai bersama pengguna yang tidak dipercaya. Pencabutan sertifikat (CRL/OCSP) tidak
 diperiksa; hapus sertifikatnya dari aplikasi.
+
+PDF dari situs dibuka oleh PDFium tanpa sandbox di Windows. Perbarui versinya di
+[windows/pdfium.cmake](windows/pdfium.cmake) pada setiap rilis.
 
 Spesifikasi pesan: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 

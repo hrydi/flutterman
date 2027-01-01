@@ -8,6 +8,7 @@ import '../core/security/access_controller.dart';
 import '../core/security/certificate.dart';
 import '../core/security/trust_store.dart';
 import '../core/server/bridge_server.dart';
+import '../core/server/session.dart';
 import '../core/settings.dart';
 
 /// Merangkai seluruh inti aplikasi. Bebas Flutter agar bisa dijalankan dari
@@ -18,11 +19,16 @@ class Bridge {
     required PrinterBackend backend,
     required ApprovalPrompt prompt,
     required this.onChanged,
+    SessionLimits limits = const SessionLimits(),
   }) : settings = SettingsStore(
          JsonStore(File('${folder.path}/settings.json')),
        ),
        trustStore = TrustStore(JsonStore(File('${folder.path}/trust.json'))),
-       audit = AuditLog(File('${folder.path}/audit.jsonl')) {
+       audit = AuditLog(File('${folder.path}/audit.jsonl')),
+       rejected = AuditLog(
+         File('${folder.path}/rejected.jsonl'),
+         maxBytes: 1024 * 1024,
+       ) {
     access = AccessController(
       trustStore: trustStore,
       store: JsonStore(File('${folder.path}/sites.json')),
@@ -39,6 +45,8 @@ class Bridge {
       access: access,
       printService: printService,
       audit: audit,
+      rejected: rejected,
+      limits: limits,
       onChanged: () => onChanged(),
     );
   }
@@ -47,12 +55,31 @@ class Bridge {
   final SettingsStore settings;
   final TrustStore trustStore;
   final AuditLog audit;
+
+  /// Percobaan dari situs yang belum diizinkan.
+  final AuditLog rejected;
   late final AccessController access;
   late final PrintService printService;
   late final BridgeServer server;
 
   Future<void> start() => server.start(settings.value);
   Future<void> stop() => server.stop();
+
+  Future<void> flushLogs() => Future.wait([audit.flush(), rejected.flush()]);
+
+  /// Menyalakan mode ketat langsung memutus sesi yang tidak memenuhinya.
+  Future<void> saveSettings(Settings value) async {
+    await settings.save(value);
+    if (value.trustedOnly) {
+      final now = DateTime.now();
+      await server.closeSessions(
+        (s) =>
+            s.certificate != null && !trustStore.isTrusted(s.certificate!, now),
+        reason: 'Hanya sertifikat tepercaya',
+      );
+    }
+    onChanged();
+  }
 
   Future<void> trust(BridgeCertificate certificate) async {
     await trustStore.add(certificate);

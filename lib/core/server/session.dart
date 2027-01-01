@@ -13,12 +13,14 @@ import '../printing/print_service.dart';
 import '../protocol.dart';
 import '../security/access_controller.dart';
 import '../security/certificate.dart';
+import 'guarded_socket.dart';
 
 class SessionLimits {
   const SessionLimits({
     this.authTimeout = const Duration(seconds: 30),
     this.clockSkew = const Duration(seconds: 60),
     this.maxAuthBytes = 64 * 1024,
+    this.maxQueuedBytes = 96 * 1024 * 1024,
     this.maxMessageBytes = 48 * 1024 * 1024,
     this.maxPendingCalls = 16,
     this.maxAttachments = 50,
@@ -26,7 +28,12 @@ class SessionLimits {
 
   final Duration authTimeout;
   final Duration clockSkew;
+
+  /// Seluruh byte yang boleh dikirim sebelum pengguna memberi izin.
   final int maxAuthBytes;
+
+  /// Pesan yang sudah diterima tetapi belum diverifikasi.
+  final int maxQueuedBytes;
   final int maxMessageBytes;
   final int maxPendingCalls;
   final int maxAttachments;
@@ -36,10 +43,12 @@ class SessionLimits {
 class BridgeSession {
   BridgeSession({
     required this.socket,
+    required this.guard,
     required this.origin,
     required this.access,
     required this.printService,
     required this.audit,
+    required this.rejected,
     required this.limits,
     required this.onChanged,
     DateTime Function()? clock,
@@ -48,10 +57,12 @@ class BridgeSession {
        _nonce = _randomHex(32);
 
   final WebSocket socket;
+  final SocketGuard guard;
   final String origin;
   final AccessController access;
   final PrintService printService;
   final AuditLog audit;
+  final AuditLog rejected;
   final SessionLimits limits;
   final void Function() onChanged;
   final DateTime Function() _now;
@@ -64,6 +75,7 @@ class BridgeSession {
   bool _authStarted = false;
   int _lastSequence = 0;
   int _pendingCalls = 0;
+  int _queuedBytes = 0;
   Timer? _authTimer;
   Future<void> _queue = Future.value();
 
@@ -77,6 +89,7 @@ class BridgeSession {
     _authTimer = Timer(limits.authTimeout, () {
       close(WebSocketStatus.policyViolation, 'Batas waktu autentikasi');
     });
+    guard.onExceeded = _onTooLarge;
     socket.listen(
       _onMessage,
       onError: (_) => _onDone(),
@@ -101,8 +114,29 @@ class BridgeSession {
   }
 
   void _onMessage(Object? raw) {
+    final size = raw is String ? raw.length : 0;
+    _queuedBytes += size;
+    if (_queuedBytes > limits.maxQueuedBytes) {
+      _onTooLarge();
+      return;
+    }
     // Antrean menjaga urutan verifikasi; proses cetak berjalan di luar antrean.
-    _queue = _queue.then((_) => _handle(raw));
+    _queue = _queue
+        .then((_) => _handle(raw))
+        .whenComplete(() => _queuedBytes -= size);
+  }
+
+  void _onTooLarge() {
+    unawaited(
+      _fail(
+        null,
+        const BridgeException(
+          ErrorCode.tooLarge,
+          'Pesan melebihi batas ukuran.',
+          fatal: true,
+        ),
+      ),
+    );
   }
 
   Future<void> _handle(Object? raw) async {
@@ -113,16 +147,6 @@ class BridgeSession {
         throw const BridgeException(
           ErrorCode.badRequest,
           'Hanya pesan teks yang didukung.',
-          fatal: true,
-        );
-      }
-      final limit = authenticated
-          ? limits.maxMessageBytes
-          : limits.maxAuthBytes;
-      if (raw.length > limit) {
-        throw const BridgeException(
-          ErrorCode.tooLarge,
-          'Pesan melebihi batas ukuran.',
           fatal: true,
         );
       }
@@ -182,6 +206,7 @@ class BridgeSession {
     if (_closed.isCompleted) return;
 
     _certificate = certificate;
+    guard.authenticated = true;
     audit.record('session.authorized', _identity(certificate));
     _send({'type': 'ready', 'sessionId': id});
     onChanged();
@@ -203,6 +228,8 @@ class BridgeSession {
         fatal: true,
       );
     }
+    // Mode ketat dan pencabutan kepercayaan berlaku juga untuk sesi berjalan.
+    access.requireStillAccepted(certificate);
     final payloadText = message.require<String>('payload');
     _requireSignature(
       certificate,
@@ -322,7 +349,7 @@ class BridgeSession {
             ErrorCode.internal,
             'Terjadi kesalahan di aplikasi.',
           );
-    audit.record('session.error', {
+    (authenticated ? audit : rejected).record('session.error', {
       'origin': origin,
       'code': failure.code.wire,
       // Detail internal hanya untuk log lokal, tidak dikirim ke situs.

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../core/system_path.dart';
+
 /// Menjalankan aplikasi saat login, untuk pengguna ini saja.
 abstract final class Autostart {
   static const hiddenArgument = '--hidden';
@@ -23,13 +25,14 @@ abstract final class Autostart {
   }
 
   static Future<void> _windows(bool enabled) async {
+    final reg = systemPath('reg.exe');
     final command = '"${Platform.resolvedExecutable}" $hiddenArgument';
     if (!enabled) {
-      final query = await Process.run('reg', ['query', _runKey, '/v', _name]);
+      final query = await Process.run(reg, ['query', _runKey, '/v', _name]);
       if (query.exitCode != 0) return;
     }
     final result = await Process.run(
-      'reg',
+      reg,
       enabled
           ? ['add', _runKey, '/v', _name, '/t', 'REG_SZ', '/d', command, '/f']
           : ['delete', _runKey, '/v', _name, '/f'],

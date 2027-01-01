@@ -45,7 +45,7 @@ void main() {
 
   tearDown(() async {
     await bridge.stop();
-    await bridge.audit.flush();
+    await bridge.flushLogs();
     await folder.delete(recursive: true);
   });
 

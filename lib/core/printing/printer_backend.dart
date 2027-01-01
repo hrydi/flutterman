@@ -2,10 +2,15 @@ import 'dart:typed_data';
 
 import 'print_models.dart';
 
-/// Kegagalan spooler dengan pesan yang layak ditampilkan.
+/// Kegagalan spooler.
 class PrinterException implements Exception {
-  const PrinterException(this.message);
+  const PrinterException(this.message, {this.detail});
+
+  /// Dikirim ke situs, jadi tidak boleh memuat path atau keluaran sistem.
   final String message;
+
+  /// Hanya untuk tampilan dan log di komputer ini.
+  final String? detail;
   @override
   String toString() => message;
 }

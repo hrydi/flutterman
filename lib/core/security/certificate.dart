@@ -58,7 +58,11 @@ class BridgeCertificate {
         throw _invalid('Kunci RSA harus 2048 sampai 8192 bit.');
       }
       final exponent = key.exponent!;
-      if (exponent < BigInt.from(3) || exponent.isEven) {
+      // Eksponen kecil rawan dipalsukan; yang raksasa membuat verifikasi makan
+      // waktu lebih dari sedetik dan bisa dipakai membuat aplikasi macet.
+      if (exponent < BigInt.from(65537) ||
+          exponent.bitLength > 32 ||
+          exponent.isEven) {
         throw _invalid('Eksponen kunci RSA tidak aman.');
       }
       return BridgeCertificate._(

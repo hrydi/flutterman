@@ -79,7 +79,10 @@ class CupsPrinterBackend implements PrinterBackend {
       await file.writeAsBytes(data, flush: true);
       final result = await _command('lp', [...arguments, '--', file.path]);
       if (result.exitCode != 0) {
-        throw PrinterException('CUPS menolak dokumen: ${result.stderr}'.trim());
+        throw PrinterException(
+          'Printer menolak dokumen.',
+          detail: '${result.stderr}'.trim(),
+        );
       }
     } finally {
       await folder.delete(recursive: true);

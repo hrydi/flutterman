@@ -41,7 +41,7 @@ class HistoryPage extends StatelessWidget {
             title: Text(job.name),
             subtitle: Text(
               '${job.printer}, dari ${job.source}'
-              '${job.error == null ? '' : '\n${job.error}'}',
+              '${job.error == null ? '' : '\n${[job.error, ?job.errorDetail].join(' ')}'}',
             ),
             trailing: Column(
               mainAxisAlignment: MainAxisAlignment.center,

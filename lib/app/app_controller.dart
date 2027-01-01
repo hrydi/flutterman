@@ -92,7 +92,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> setDefaultPrinter(String name) async {
-    await bridge.settings.save(settings.copyWith(defaultPrinter: () => name));
+    await bridge.saveSettings(settings.copyWith(defaultPrinter: () => name));
     await refreshPrinters();
   }
 
@@ -123,13 +123,13 @@ class AppController extends ChangeNotifier {
 
   Future<void> setLaunchAtLogin(bool enabled) async {
     await Autostart.set(enabled);
-    await bridge.settings.save(settings.copyWith(launchAtLogin: enabled));
+    await bridge.saveSettings(settings.copyWith(launchAtLogin: enabled));
     notifyListeners();
   }
 
   /// Menyimpan; layanan dimulai ulang hanya bila [restart].
   Future<void> saveSettings(Settings value, {bool restart = false}) async {
-    await bridge.settings.save(value);
+    await bridge.saveSettings(value);
     if (restart && running) {
       await stop();
       await start();
