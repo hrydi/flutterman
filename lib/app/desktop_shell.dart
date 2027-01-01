@@ -53,7 +53,7 @@ class DesktopShell with WindowListener {
       },
     );
 
-    instance.onShowRequested(showWindow);
+    instance.listen(onShow: showWindow, onQuit: quit);
     controller.updates.onReadyToQuit = quit;
     controller
       ..onApprovalNeeded = _showForApproval
@@ -71,7 +71,11 @@ class DesktopShell with WindowListener {
     await controller.updates.install();
   }
 
+  bool _quitting = false;
+
   Future<void> quit() async {
+    if (_quitting) return;
+    _quitting = true;
     await controller.stop();
     await controller.bridge.flushLogs();
     if (_trayReady) await _tray.dispose();

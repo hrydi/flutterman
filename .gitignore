@@ -49,3 +49,4 @@ app.*.map.json
 
 # Kunci contoh (dibuat otomatis, jangan pernah di-commit)
 /example/keys/
+/dist/

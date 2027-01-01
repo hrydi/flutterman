@@ -20,6 +20,10 @@ Future<void> main(List<String> args) async {
 
   final folder = await getApplicationSupportDirectory();
   if (await UpdateLauncher.applyIfRequested(args, folder)) exit(0);
+  if (args.contains(SingleInstance.quitArgument)) {
+    await SingleInstance.quitRunning(folder);
+    exit(0);
+  }
 
   final instance = await SingleInstance.acquire(folder);
   if (instance == null) exit(0);

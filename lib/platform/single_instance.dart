@@ -10,18 +10,34 @@ class SingleInstance {
   final Directory _folder;
   StreamSubscription<FileSystemEvent>? _watcher;
 
+  static const quitArgument = '--quit';
+
   static const _requestName = 'show.request';
+  static const _quitName = 'quit.request';
 
   /// Null bila sudah ada proses lain yang berjalan.
   static Future<SingleInstance?> acquire(Directory folder) async {
     final instance = await _tryLock(folder);
-    if (instance == null) {
-      await File(
-        '${folder.path}/$_requestName',
-      ).writeAsString('${DateTime.now().microsecondsSinceEpoch}', flush: true);
-    }
+    if (instance == null) await _request(folder, _requestName);
     return instance;
   }
+
+  /// Meminta proses yang sedang berjalan keluar dengan rapi, lalu menunggunya.
+  /// Dipakai installer.
+  static Future<void> quitRunning(Directory folder) async {
+    final idle = await _tryLock(folder);
+    if (idle != null) return idle.release();
+    await _request(folder, _quitName);
+    final freed = await waitUntilFree(
+      folder,
+      timeout: const Duration(seconds: 10),
+    );
+    await freed?.release();
+  }
+
+  static Future<void> _request(Directory folder, String name) => File(
+    '${folder.path}/$name',
+  ).writeAsString('${DateTime.now().microsecondsSinceEpoch}', flush: true);
 
   /// Menunggu proses lain keluar. Null bila melewati [timeout].
   static Future<SingleInstance?> waitUntilFree(
@@ -50,9 +66,13 @@ class SingleInstance {
     }
   }
 
-  void onShowRequested(void Function() callback) {
+  void listen({
+    required void Function() onShow,
+    required void Function() onQuit,
+  }) {
     _watcher = _folder.watch().listen((event) {
-      if (event.path.endsWith(_requestName)) callback();
+      if (event.path.endsWith(_requestName)) onShow();
+      if (event.path.endsWith(_quitName)) onQuit();
     });
   }
 

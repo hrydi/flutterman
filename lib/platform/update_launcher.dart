@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../core/protocol.dart';
+import '../core/system_path.dart';
 import '../core/update/update_installer.dart';
 import 'autostart.dart';
 import 'single_instance.dart';
@@ -41,6 +43,7 @@ abstract final class UpdateLauncher {
       );
       if (lock == null) return true; // versi lama batal keluar
       await applyPackage(staged.root, installRoot);
+      await _recordVersion(installRoot);
     } catch (_) {
       failed = true;
     } finally {
@@ -50,6 +53,21 @@ abstract final class UpdateLauncher {
       if (failed) failedArgument,
     ]);
     return true;
+  }
+
+  /// Sama dengan AppId di installer/flutterman.iss.
+  static const _uninstallKey =
+      r'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+      r'\{6E0B6B3E-5C0B-4C53-9A35-0B7C6C2B7F11}_is1';
+
+  /// Menyamakan versi di daftar aplikasi Windows bila dipasang lewat installer.
+  static Future<void> _recordVersion(String installRoot) async {
+    if (!Platform.isWindows) return;
+    if (!await File('$installRoot\\unins000.exe').exists()) return;
+    await Process.run(systemPath('reg.exe'), [
+      'add', _uninstallKey, '/v', 'DisplayVersion', //
+      '/t', 'REG_SZ', '/d', Protocol.appVersion, '/f',
+    ]);
   }
 
   static Future<void> _open(

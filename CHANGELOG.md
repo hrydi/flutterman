@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Installer Windows, tanpa hak administrator.
+
 ## 1.1.0
 
 - Pembaruan satu klik di Windows, macOS, dan Linux. Paket pembaruan

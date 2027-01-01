@@ -5,7 +5,7 @@ import 'dart:convert';
 abstract final class Protocol {
   static const version = 1;
   static const appName = 'Flutterman';
-  static const appVersion = '1.1.0';
+  static const appVersion = '1.2.0';
 
   static const defaultPorts = [28181, 28282, 28383];
 

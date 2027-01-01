@@ -9,7 +9,19 @@ Halaman web ──ws://127.0.0.1:28181──> Flutterman ──> spooler OS ─�
      └── minta tanda tangan ──> backend web (pemegang kunci privat)
 ```
 
-## Menjalankan
+## Memasang
+
+Unduh dari [Releases](https://github.com/hrydi/flutterman/releases/latest).
+
+- **Windows:** jalankan `flutterman-setup.exe`. Tidak perlu hak administrator.
+  Untuk banyak PC: `flutterman-setup.exe /VERYSILENT`.
+- **macOS dan Linux:** ekstrak paketnya lalu jalankan `flutterman`.
+
+`flutterman-windows-x64.zip` dipakai auto-update dan pemasangan portabel. Isinya
+berkas lepas, jadi ekstrak ke folder kosong.
+
+## Menjalankan dari kode
+
 
 ```
 flutter pub get
@@ -146,6 +158,7 @@ menguasai halaman rilis bisa mengirim pembaruan palsu.
 | `lib/core` | Dart murni: protokol, keamanan, server, antrean, spooler |
 | `lib/platform` | Tray, autostart, satu proses, serah terima pembaruan, PDF Windows |
 | `lib/app`, `lib/ui` | Perangkaian aplikasi dan tampilan |
+| `installer` | Skrip Inno Setup (butuh Inno Setup 6 untuk membangun) |
 | `web_sdk`, `example` | SDK browser dan contoh aplikasi web |
 
 `flutter test` menjalankan semua tes, termasuk skenario serangan.
