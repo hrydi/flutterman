@@ -71,8 +71,9 @@ class FakeBackend implements PrinterBackend {
 
   @override
   Future<void> printRaw(String printer, Uint8List data, String jobName) async {
-    if (failure case final message?)
+    if (failure case final message?) {
       throw PrinterException(message, detail: failureDetail);
+    }
     raw.add((printer, utf8.decode(data)));
   }
 
