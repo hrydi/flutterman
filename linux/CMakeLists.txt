@@ -74,6 +74,10 @@ set_target_properties(${BINARY_NAME}
 # them to the application.
 include(flutter/generated_plugins.cmake)
 
+# Ubuntu marks app_indicator_new() as deprecated, which -Werror turns into a
+# build failure inside tray_manager. Keep it a non-error for that plugin only.
+target_compile_options(tray_manager_plugin PRIVATE -Wno-deprecated-declarations)
+
 
 # === Installation ===
 # By default, "installing" just makes a relocatable bundle in the build
