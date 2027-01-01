@@ -115,12 +115,36 @@ PDF dari situs dibuka oleh PDFium tanpa sandbox di Windows. Perbarui versinya di
 
 Spesifikasi pesan: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
+## Rilis dan auto-update
+
+Aplikasi memeriksa GitHub Releases sekali sehari (bisa dimatikan di Pengaturan)
+dan menawarkan versi baru lewat halaman Status dan menu tray. Pemasangan dimulai
+hanya setelah pengguna menekan **Perbarui**. Versi 1.0.x belum punya fitur ini dan
+harus diperbarui manual sekali.
+
+`update.json` di setiap rilis memuat versi dan SHA-256 tiap paket, dan
+ditandatangani dengan RSA 4096. Aplikasi menolak tanda tangan lain, versi yang
+lebih lama, dan paket yang hash-nya berbeda. Folder aplikasi harus bisa ditulis
+pengguna; kalau tidak (mis. Program Files), aplikasi meminta pemasangan manual.
+
+Merilis versi baru:
+
+1. Naikkan `version` di `pubspec.yaml` dan `appVersion` di
+   `lib/core/protocol.dart`, lalu isi `CHANGELOG.md`.
+2. Commit, push, dan tunggu build lolos.
+3. Push tag dengan nomor yang sama: `git tag v1.2.3 && git push origin v1.2.3`.
+
+Workflow memakai GitHub Secret `UPDATE_SIGNING_KEY` (isi PEM kunci privat), yang
+gratis. **Cadangkan kunci itu di tempat aman.** Kalau hilang, versi yang sudah
+terpasang tidak bisa diperbarui otomatis lagi. Kalau bocor, orang lain yang juga
+menguasai halaman rilis bisa mengirim pembaruan palsu.
+
 ## Struktur
 
 | Folder | Isi |
 |---|---|
 | `lib/core` | Dart murni: protokol, keamanan, server, antrean, spooler |
-| `lib/platform` | Tray, autostart, satu proses, PDF Windows |
+| `lib/platform` | Tray, autostart, satu proses, serah terima pembaruan, PDF Windows |
 | `lib/app`, `lib/ui` | Perangkaian aplikasi dan tampilan |
 | `web_sdk`, `example` | SDK browser dan contoh aplikasi web |
 

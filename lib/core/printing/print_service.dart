@@ -31,6 +31,9 @@ class PrintService {
   int _nextId = 1;
   int _pendingBytes = 0;
 
+  /// True selama ada dokumen yang belum diterima spooler.
+  bool get busy => _pendingBytes > 0;
+
   /// Terbaru lebih dulu.
   List<PrintJob> get history => List.unmodifiable(_history);
 

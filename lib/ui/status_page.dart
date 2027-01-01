@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/app_controller.dart';
 import '../core/printing/print_models.dart';
+import 'update_panel.dart';
 import 'widgets.dart';
 
 class StatusPage extends StatelessWidget {
@@ -21,6 +22,8 @@ class StatusPage extends StatelessWidget {
         label: Text(controller.running ? 'Jeda layanan' : 'Jalankan layanan'),
       ),
       children: [
+        UpdateBanner(updates: controller.updates),
+        if (controller.updates.error case final error?) ErrorNote(error),
         if (controller.serverError case final error?) ErrorNote(error),
         if (server.tlsError case final error?) ErrorNote(error),
         if (server.url case final url?)

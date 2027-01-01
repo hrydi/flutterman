@@ -5,6 +5,7 @@ class Settings {
   const Settings({
     this.ports = Protocol.defaultPorts,
     this.trustedOnly = false,
+    this.checkUpdates = true,
     this.launchAtLogin = false,
     this.defaultPrinter,
     this.tlsPort = 28443,
@@ -22,6 +23,7 @@ class Settings {
     return Settings(
       ports: ports == null || ports.isEmpty ? Protocol.defaultPorts : ports,
       trustedOnly: json['trustedOnly'] == true,
+      checkUpdates: json['checkUpdates'] != false,
       launchAtLogin: json['launchAtLogin'] == true,
       defaultPrinter: json['defaultPrinter'] as String?,
       tlsPort: tlsPort is int && isValidPort(tlsPort) ? tlsPort : 28443,
@@ -36,6 +38,9 @@ class Settings {
 
   /// Tolak sertifikat tak dikenal tanpa bertanya ke pengguna.
   final bool trustedOnly;
+
+  /// Tanyakan versi baru ke GitHub tiap hari.
+  final bool checkUpdates;
   final bool launchAtLogin;
   final String? defaultPrinter;
 
@@ -51,6 +56,7 @@ class Settings {
   Map<String, Object?> toJson() => {
     'ports': ports,
     'trustedOnly': trustedOnly,
+    'checkUpdates': checkUpdates,
     'launchAtLogin': launchAtLogin,
     'defaultPrinter': defaultPrinter,
     'tlsPort': tlsPort,
@@ -62,6 +68,7 @@ class Settings {
   Settings copyWith({
     List<int>? ports,
     bool? trustedOnly,
+    bool? checkUpdates,
     bool? launchAtLogin,
     String? Function()? defaultPrinter,
     int? tlsPort,
@@ -71,6 +78,7 @@ class Settings {
   }) => Settings(
     ports: ports ?? this.ports,
     trustedOnly: trustedOnly ?? this.trustedOnly,
+    checkUpdates: checkUpdates ?? this.checkUpdates,
     launchAtLogin: launchAtLogin ?? this.launchAtLogin,
     defaultPrinter: defaultPrinter == null
         ? this.defaultPrinter

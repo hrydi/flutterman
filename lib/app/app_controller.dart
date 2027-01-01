@@ -12,6 +12,7 @@ import '../core/security/certificate.dart';
 import '../core/settings.dart';
 import '../platform/autostart.dart';
 import 'bridge.dart';
+import 'update_controller.dart';
 
 class PendingApproval {
   PendingApproval(this.request);
@@ -32,6 +33,11 @@ class AppController extends ChangeNotifier {
       prompt: _askUser,
       onChanged: notifyListeners,
     );
+    updates = UpdateController(
+      folder: Directory('${folder.path}/updates'),
+      enabled: () => settings.checkUpdates,
+      isBusy: () => bridge.printService.busy,
+    )..addListener(notifyListeners);
   }
 
   /// Tanpa jawaban selama ini dianggap ditolak.
@@ -39,6 +45,7 @@ class AppController extends ChangeNotifier {
 
   final Directory folder;
   late final Bridge bridge;
+  late final UpdateController updates;
 
   /// Dipanggil saat dialog izin perlu dilihat pengguna.
   VoidCallback? onApprovalNeeded;

@@ -7,23 +7,32 @@ class AppTray with TrayListener {
   AppTray({
     required this.onOpen,
     required this.onToggleService,
+    required this.onUpdate,
     required this.onQuit,
   });
 
   final void Function() onOpen;
   final void Function() onToggleService;
+  final void Function() onUpdate;
   final void Function() onQuit;
 
   bool? _running;
   String? _status;
+  String? _newVersion;
 
   Future<void> init() async {
     trayManager.addListener(this);
     await update(running: false, status: 'Memulai');
   }
 
-  Future<void> update({required bool running, required String status}) async {
-    if (running == _running && status == _status) return;
+  Future<void> update({
+    required bool running,
+    required String status,
+    String? newVersion,
+  }) async {
+    if (running == _running && status == _status && newVersion == _newVersion) {
+      return;
+    }
     if (running != _running) {
       final state = running ? 'active' : 'paused';
       await trayManager.setIcon(
@@ -37,6 +46,7 @@ class AppTray with TrayListener {
     }
     _running = running;
     _status = status;
+    _newVersion = newVersion;
     // Plugin tidak menyediakan tooltip di Linux.
     if (!Platform.isLinux) await trayManager.setToolTip('Flutterman: $status');
     await trayManager.setContextMenu(
@@ -45,6 +55,11 @@ class AppTray with TrayListener {
           MenuItem(label: status, disabled: true),
           MenuItem.separator(),
           MenuItem(label: 'Buka Flutterman', onClick: (_) => onOpen()),
+          if (newVersion != null)
+            MenuItem(
+              label: 'Perbarui ke versi $newVersion',
+              onClick: (_) => onUpdate(),
+            ),
           MenuItem(
             label: running ? 'Jeda layanan' : 'Jalankan layanan',
             onClick: (_) => onToggleService(),

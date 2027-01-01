@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/app_controller.dart';
 import '../core/settings.dart';
+import 'update_panel.dart';
 import 'widgets.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -88,6 +89,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 controller.saveSettings(settings.copyWith(trustedOnly: value)),
           ),
         ),
+        UpdateSettings(controller: controller),
         const SectionTitle('Koneksi'),
         const SizedBox(height: 8),
         TextField(

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Pembaruan satu klik di Windows, macOS, dan Linux. Paket pembaruan
+  ditandatangani, dan versi lama dipulihkan bila pemasangan gagal.
+
 ## 1.0.1
 
 Perbaikan keamanan. Semua pengguna 1.0.0 sebaiknya memperbarui.

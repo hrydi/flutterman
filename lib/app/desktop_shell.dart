@@ -26,6 +26,7 @@ class DesktopShell with WindowListener {
     _tray = AppTray(
       onOpen: showWindow,
       onToggleService: controller.toggle,
+      onUpdate: _update,
       onQuit: quit,
     );
     try {
@@ -53,6 +54,7 @@ class DesktopShell with WindowListener {
     );
 
     instance.onShowRequested(showWindow);
+    controller.updates.onReadyToQuit = quit;
     controller
       ..onApprovalNeeded = _showForApproval
       ..addListener(_onControllerChanged);
@@ -62,6 +64,11 @@ class DesktopShell with WindowListener {
   Future<void> showWindow() async {
     _hideAfterApproval = false;
     await _bringToFront();
+  }
+
+  Future<void> _update() async {
+    await showWindow();
+    await controller.updates.install();
   }
 
   Future<void> quit() async {
@@ -99,6 +106,7 @@ class DesktopShell with WindowListener {
         _tray.update(
           running: controller.running,
           status: controller.statusLabel,
+          newVersion: controller.updates.available?.version.text,
         ),
       );
     }

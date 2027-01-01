@@ -11,6 +11,7 @@ import 'core/printing/cups_backend.dart';
 import 'core/printing/windows_backend.dart';
 import 'platform/autostart.dart';
 import 'platform/single_instance.dart';
+import 'platform/update_launcher.dart';
 import 'platform/windows_pdf_printer.dart';
 import 'ui/app.dart';
 
@@ -18,6 +19,8 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final folder = await getApplicationSupportDirectory();
+  if (await UpdateLauncher.applyIfRequested(args, folder)) exit(0);
+
   final instance = await SingleInstance.acquire(folder);
   if (instance == null) exit(0);
 
@@ -33,5 +36,8 @@ Future<void> main(List<String> args) async {
   runApp(FlutterManApp(controller: controller));
   await shell.init(hidden: Autostart.startedHidden(args));
   await controller.start();
+  controller.updates.start(
+    previousFailed: args.contains(UpdateLauncher.failedArgument),
+  );
   unawaited(controller.refreshPrinters());
 }
