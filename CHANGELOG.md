@@ -4,6 +4,7 @@
 
 - Installer Windows, tanpa hak administrator.
 - SDK web untuk berbagi printer dengan rekan sekantor (`flutterman-share.js`).
+- Contoh backend berbagi printer untuk Node.js dan PHP.
 
 ## 1.1.0
 

@@ -14,7 +14,7 @@ Setiap web app menyimpan antreannya sendiri. Tidak ada server pusat.
 | Bagian | Berkas |
 |---|---|
 | SDK browser | [web_sdk/flutterman-share.js](../web_sdk/flutterman-share.js) |
-| Contoh logika server | [example/print_share.dart](../example/print_share.dart) |
+| Contoh server | [Dart](../example/print_share.dart) (dengan halaman), [Node](../example/backends/node/print-share.mjs), [PHP](../example/backends/php/PrintShare.php) |
 | Contoh halaman | [station.html](../example/public/station.html), [sender.html](../example/public/sender.html) |
 | Tes kesesuaian | [tool/share_conformance.dart](../tool/share_conformance.dart) |
 
@@ -116,6 +116,24 @@ Aturan yang wajib dipenuhi:
 Nomor 3 dan 5 cukup dihitung setiap ada permintaan; tidak perlu cron.
 
 `spooled` berarti diterima spooler Windows, bukan bukti kertas sudah keluar.
+
+## Contoh backend
+
+Node dan PHP tanpa paket tambahan, memakai tabel yang sama di
+[schema.sql](../example/backends/schema.sql). Keduanya hanya API, tanpa halaman:
+
+```
+node example/backends/node/server.mjs                       # Node.js 22.13+, port 8081
+php -S 127.0.0.1:8082 example/backends/php/index.php        # PHP 5.6+ 64-bit, pdo_sqlite
+```
+
+Salin `print-share.mjs` atau `PrintShare.php`, lalu ganti dua hal: pengguna
+(contohnya memakai header `X-Demo-User`, yang bisa dipalsukan siapa saja) dan
+fungsi `render`. Contoh PHP mengabaikan `wait`, jadi cetakan mulai paling lambat
+sekitar 4 detik setelah dikirim.
+
+Contoh memakai SQLite. Untuk MySQL atau PostgreSQL, sesuaikan `AUTOINCREMENT` dan
+`BEGIN IMMEDIATE` seperti dijelaskan di awal kedua berkas.
 
 ## Menguji backend Anda
 
