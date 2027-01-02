@@ -181,3 +181,8 @@ menguasai halaman rilis bisa mengirim pembaruan palsu.
 
 `flutter test` menjalankan semua tes, termasuk skenario serangan.
 `dart run tool/make_icons.dart` membuat ulang ikon.
+
+## Lisensi
+
+[MIT](LICENSE), termasuk SDK web dan skill. Pustaka yang ikut dipaketkan memakai
+lisensinya masing-masing.

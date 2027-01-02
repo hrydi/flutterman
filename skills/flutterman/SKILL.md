@@ -1,6 +1,7 @@
 ---
 name: flutterman
 description: Add silent printing (no print dialog) to a web app with Flutterman, the free desktop bridge that connects a browser page to local printers over a signed WebSocket, similar to QZ Tray. Use this skill whenever the user mentions Flutterman, flutterman.js, silent or direct printing from a browser, "cetak langsung" or "cetak tanpa dialog", replacing QZ Tray, or wants a web app in any language (PHP, Laravel, Node, Python, ...) to print receipts, labels, invoices or PDFs to thermal, ESC/POS, ZPL or dot matrix (ESC/P, Epson LX) printers, share a USB-only printer with colleagues through the web app, or debug errors such as SIGNATURE_INVALID, CERTIFICATE_UNTRUSTED, ACCESS_DENIED or NOT_RUNNING.
+license: MIT
 ---
 
 # Printing from a web app with Flutterman
