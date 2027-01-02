@@ -4,6 +4,8 @@ Aplikasi desktop (Windows, macOS, Linux) yang membuat aplikasi web bisa mencetak
 langsung tanpa dialog cetak, seperti QZ Tray. Situs terhubung lewat WebSocket
 lokal, dan setiap perintah wajib bertanda tangan digital.
 
+Situs: <https://hrydi.github.io/flutterman/>
+
 ```
 Halaman web ──ws://127.0.0.1:28181──> Flutterman ──> spooler OS ──> printer
      └── minta tanda tangan ──> backend web (pemegang kunci privat)
@@ -97,6 +99,14 @@ dan Edge dapat meminta izin akses jaringan lokal saat pertama terhubung. Safari
 memblokir `ws://` dari HTTPS; untuk itu isi sertifikat TLS di Pengaturan dan
 pakai `secure: true`.
 
+## Memasang dengan AI agent
+
+Folder [skills/flutterman](skills/flutterman) mengajari AI agent cara memasang
+Flutterman di web app: kode penandatangan untuk PHP, Node.js, dan Python, alat yang
+menguji endpoint penandatangan, dan panduan kesalahan. Untuk Claude Code, salin
+foldernya ke `.claude/skills/` di proyek Anda. Untuk agent lain, arahkan ke
+`SKILL.md`. Versi terkemasnya: <https://hrydi.github.io/flutterman/flutterman.skill>.
+
 ## Berbagi printer
 
 Printer yang hanya tersambung ke satu PC (mis. LX-310 lewat USB) bisa dipakai
@@ -166,6 +176,8 @@ menguasai halaman rilis bisa mengirim pembaruan palsu.
 | `lib/app`, `lib/ui` | Perangkaian aplikasi dan tampilan |
 | `installer` | Skrip Inno Setup (butuh Inno Setup 6 untuk membangun) |
 | `web_sdk`, `example` | SDK browser dan contoh aplikasi web |
+| `skills` | Skill untuk AI agent |
+| `site` | Halaman GitHub Pages, terbit otomatis saat push ke `main` |
 
 `flutter test` menjalankan semua tes, termasuk skenario serangan.
 `dart run tool/make_icons.dart` membuat ulang ikon.

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ws://127.0.0.1:28181 ws://127.0.0.1:28282 ws://127.0.0.1:28383; base-uri 'none'; form-action 'none'">
+<title>Flutterman: print from the web without a dialog</title>
+<meta name="description" content="A free desktop app that lets web apps print straight to local printers, with every command digitally signed.">
+<meta property="og:title" content="Flutterman: print from the web without a dialog">
+<meta property="og:description" content="A free desktop app that lets web apps print straight to local printers, with every command digitally signed.">
+<link rel="alternate" hreflang="id" href="../">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<div class="hero">
+  <header class="top wrap">
+    <a class="brand" href="./">Flutterman</a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#web">Add to a web app</a>
+      <a href="#agents">AI agents</a>
+      <a href="#download">Download</a>
+      <a href="../" lang="id" hreflang="id">Indonesia</a>
+    </nav>
+  </header>
+  <div class="wrap">
+    <div class="pitch">
+      <h1>Print from the web. No dialog.</h1>
+      <p class="lead">Flutterman runs on the user’s computer and passes print jobs from your web app to the printer: receipts, labels, dot matrix invoices and PDFs. Free.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/hrydi/flutterman/releases/latest/download/flutterman-setup.exe">Download for Windows</a>
+        <a class="button plain" href="#web">Add to a web app</a>
+      </div>
+      <p class="small">Windows, Linux, macOS. <a href="#download">Download</a></p>
+      <button id="check" class="button plain" hidden>Check if Flutterman is running here</button>
+      <p id="running" class="small" role="status" data-wait="Checking. If the browser asks for local network access, allow it." data-yes="Flutterman {version} is running on this computer." data-no="Flutterman was not found. Start the app, or allow local network access in the browser."></p>
+    </div>
+    <div class="printer" aria-hidden="true">
+<pre class="call">await fm.print({
+  printer: 'Kasir',
+  items: [{ type: 'raw', data }],
+});</pre>
+      <div class="slot"></div>
+      <div class="out">
+<pre class="receipt"><b>     SAMPLE STORE</b>
+=======================
+Iced coffee  2     7.00
+Toast        1     3.50
+-----------------------
+<b>TOTAL             10.50</b>
+
+       Thank you</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main>
+<section id="how">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <ol class="flow">
+      <li><h3>Your page builds the job</h3><p>With a small JavaScript SDK and no browser extension.</p></li>
+      <li><h3>Your backend signs it</h3><p>The private key stays on the server, so other sites cannot pose as yours.</p></li>
+      <li><h3>Flutterman hands it to the printer</h3><p>Once your certificate is imported and your site is approved, later jobs print straight away.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>What it prints</h2>
+    <div class="table"><table>
+      <thead><tr><th>Type</th><th>Content</th><th>For</th></tr></thead>
+      <tbody>
+        <tr><td><code>raw</code></td><td>Printer commands: ESC/POS, ESC/P, ZPL, TSPL</td><td>Receipts, labels and dot matrix invoices</td></tr>
+        <tr><td><code>pdf</code></td><td>PDF files, with an optional paper size</td><td>Ordinary printers</td></tr>
+        <tr><td><code>image</code></td><td>PNG or JPEG</td><td>QR codes, logos and other images</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="web">
+  <div class="wrap split">
+    <div>
+      <h2>Add to a web app</h2>
+      <p>Create one key and certificate, provide one signing endpoint, and load the SDK. Any backend language works.</p>
+      <p>The signing endpoint must check the login and the message itself. The skill below includes ready-made code for PHP, Node.js and Python, and a tool that tests your endpoint.</p>
+      <p><a href="https://github.com/hrydi/flutterman#memasang-di-aplikasi-web">Full guide (Indonesian)</a><br><a href="https://github.com/hrydi/flutterman/blob/main/docs/PROTOCOL.md">Protocol</a><br><a href="https://github.com/hrydi/flutterman/releases/latest/download/flutterman.js">Download the SDK</a></p>
+    </div>
+<pre class="code">&lt;script src="/js/flutterman.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+const text = async (r) =&gt; {
+  if (!r.ok) throw new Error(r.status);
+  return r.text();
+};
+const fm = new Flutterman({
+  certificate: () =&gt; fetch('/print/certificate').then(text),
+  sign: (message) =&gt; fetch('/print/sign', {
+    method: 'POST',
+    headers: { 'X-CSRF-Token': csrf },
+    body: message,
+  }).then(text),
+});
+
+const printers = await fm.printers(); // let the user choose
+
+await fm.print({
+  printer: chosenPrinter,
+  jobName: 'INV-001',
+  items: [{ type: 'pdf', data: pdfBlob }],
+});
+&lt;/script&gt;</pre>
+  </div>
+</section>
+
+<section id="agents" class="agents">
+  <div class="wrap split">
+    <div>
+      <h2>Let an AI agent set it up</h2>
+      <p>The Flutterman skill teaches agents such as Claude Code to add direct printing to your project safely: the key, the endpoint, the SDK and the tests.</p>
+      <div class="actions"><a class="button" href="../flutterman.skill" download>Download flutterman.skill</a></div>
+      <p><a href="https://github.com/hrydi/flutterman/tree/main/skills/flutterman">See what is inside</a></p>
+    </div>
+    <div>
+      <p>In Claude Code, copy it into your project:</p>
+<pre class="code">git clone --depth 1 https://github.com/hrydi/flutterman
+mkdir -p .claude/skills
+cp -r flutterman/skills/flutterman .claude/skills/</pre>
+      <p>Then ask as usual, for example:</p>
+<pre class="code wrapped">"add a button that prints receipts to the till printer with Flutterman"</pre>
+      <p>For other agents, point them to <code>skills/flutterman/SKILL.md</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="security">
+  <div class="wrap">
+    <h2>Security</h2>
+    <ul class="facts">
+      <li>Reachable only from the computer it runs on, never from the network.</li>
+      <li>Every command is signed, valid for 60 seconds, and cannot be replayed.</li>
+      <li>New sites always wait for the user’s approval, which can be withdrawn at any time.</li>
+      <li>Documents are verified too, so they cannot be swapped on the way.</li>
+    </ul>
+    <p><a href="https://github.com/hrydi/flutterman#keamanan">Details and limits (Indonesian)</a></p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Go further</h2>
+    <div class="table"><table>
+      <tbody>
+        <tr><th scope="row">Design receipts and invoices</th><td>Raw Print Visual Editor: drag, drop, and print through Flutterman. No printer codes to memorise. Interface in Indonesian.</td><td><a href="https://hrydi.github.io/raw-print-visual-editor/">Open the editor</a></td></tr>
+        <tr><th scope="row">Share a USB printer</th><td>A printer connected to one PC can serve the whole office through your web app.</td><td><a href="https://github.com/hrydi/flutterman/blob/main/docs/SHARE.md">See how (Indonesian)</a></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <h2>Download</h2>
+    <div class="table"><table>
+      <thead><tr><th>System</th><th>File</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Windows</td><td><a href="https://github.com/hrydi/flutterman/releases/latest/download/flutterman-setup.exe">flutterman-setup.exe</a></td><td>No administrator rights needed. The installer is not code-signed, so SmartScreen may warn: choose More info, then Run anyway.</td></tr>
+        <tr><td>Linux</td><td><a href="https://github.com/hrydi/flutterman/releases/latest/download/flutterman-linux-x64.tar.gz">flutterman-linux-x64.tar.gz</a></td><td>Extract and run. Needs CUPS and AppIndicator support.</td></tr>
+        <tr><td>macOS</td><td><a href="https://github.com/hrydi/flutterman/releases/latest/download/flutterman-macos.zip">flutterman-macos.zip</a></td><td>Built automatically, but never tested on a Mac.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Once installed, the app checks for new versions and updates with one click. The app’s interface is in Indonesian.</p>
+    <p><a href="https://github.com/hrydi/flutterman/releases/latest">All releases and checksums</a></p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/hrydi/flutterman">Source code</a>
+    <a href="https://github.com/hrydi/flutterman/issues">Report a problem</a>
+    <a href="https://hrydi.github.io/raw-print-visual-editor/">Raw Print Visual Editor</a>
+  </div>
+</footer>
+<script src="../check.js"></script>
+</body>
+</html>

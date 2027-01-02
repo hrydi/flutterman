@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ws://127.0.0.1:28181 ws://127.0.0.1:28282 ws://127.0.0.1:28383; base-uri 'none'; form-action 'none'">
+<title>Flutterman: cetak dari web tanpa dialog</title>
+<meta name="description" content="Aplikasi desktop gratis yang membuat aplikasi web bisa mencetak langsung ke printer lokal, dengan setiap perintah bertanda tangan digital.">
+<meta property="og:title" content="Flutterman: cetak dari web tanpa dialog">
+<meta property="og:description" content="Aplikasi desktop gratis yang membuat aplikasi web bisa mencetak langsung ke printer lokal, dengan setiap perintah bertanda tangan digital.">
+<link rel="alternate" hreflang="en" href="en/">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="hero">
+  <header class="top wrap">
+    <a class="brand" href="./">Flutterman</a>
+    <nav>
+      <a href="#how">Cara kerja</a>
+      <a href="#web">Pasang di web app</a>
+      <a href="#agents">AI agent</a>
+      <a href="#download">Unduh</a>
+      <a href="en/" lang="en" hreflang="en">English</a>
+    </nav>
+  </header>
+  <div class="wrap">
+    <div class="pitch">
+      <h1>Cetak dari web, tanpa dialog.</h1>
+      <p class="lead">Flutterman berjalan di komputer pengguna dan meneruskan cetakan dari aplikasi web ke printer: struk, label, faktur dot matrix, sampai PDF. Gratis.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/hrydi/flutterman/releases/latest/download/flutterman-setup.exe">Unduh untuk Windows</a>
+        <a class="button plain" href="#web">Pasang di web app</a>
+      </div>
+      <p class="small">Windows, Linux, macOS. <a href="#download">Unduh</a></p>
+      <button id="check" class="button plain" hidden>Cek apakah Flutterman berjalan di sini</button>
+      <p id="running" class="small" role="status" data-wait="Memeriksa. Kalau browser meminta akses jaringan lokal, izinkan." data-yes="Flutterman {version} berjalan di komputer ini." data-no="Flutterman tidak ditemukan. Jalankan aplikasinya, atau izinkan akses jaringan lokal di browser."></p>
+    </div>
+    <div class="printer" aria-hidden="true">
+<pre class="call">await fm.print({
+  printer: 'Kasir',
+  items: [{ type: 'raw', data }],
+});</pre>
+      <div class="slot"></div>
+      <div class="out">
+<pre class="receipt"><b>      TOKO CONTOH</b>
+=======================
+Kopi susu    2   36.000
+Roti bakar   1   22.000
+-----------------------
+<b>TOTAL            58.000</b>
+
+     Terima kasih</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main>
+<section id="how">
+  <div class="wrap">
+    <h2>Cara kerjanya</h2>
+    <ol class="flow">
+      <li><h3>Halaman web menyusun cetakan</h3><p>Lewat SDK JavaScript kecil, tanpa ekstensi browser.</p></li>
+      <li><h3>Backend Anda menandatangani</h3><p>Kunci rahasia tetap di server, jadi situs lain tidak bisa menyamar.</p></li>
+      <li><h3>Flutterman meneruskan ke printer</h3><p>Setelah sertifikat Anda diimpor dan situsnya diizinkan sekali, cetakan berikutnya langsung keluar.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Yang bisa dicetak</h2>
+    <div class="table"><table>
+      <thead><tr><th>Jenis</th><th>Isi</th><th>Untuk</th></tr></thead>
+      <tbody>
+        <tr><td><code>raw</code></td><td>Perintah printer: ESC/POS, ESC/P, ZPL, TSPL</td><td>Struk, label, dan faktur dot matrix</td></tr>
+        <tr><td><code>pdf</code></td><td>Berkas PDF, dengan ukuran kertas opsional</td><td>Printer biasa</td></tr>
+        <tr><td><code>image</code></td><td>PNG atau JPEG</td><td>Kode QR, logo, dan gambar lain</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="web">
+  <div class="wrap split">
+    <div>
+      <h2>Pasang di web app</h2>
+      <p>Buat satu kunci dan sertifikat, sediakan satu endpoint penandatangan, lalu muat SDK-nya. Backend-nya boleh memakai bahasa apa saja.</p>
+      <p>Endpoint penandatangan wajib memeriksa login dan isi pesannya. Skill di bawah menyertakan kode siap pakai untuk PHP, Node.js, dan Python, plus alat untuk menguji endpoint Anda.</p>
+      <p><a href="https://github.com/hrydi/flutterman#memasang-di-aplikasi-web">Panduan lengkap</a><br><a href="https://github.com/hrydi/flutterman/blob/main/docs/PROTOCOL.md">Spesifikasi protokol</a><br><a href="https://github.com/hrydi/flutterman/releases/latest/download/flutterman.js">Unduh SDK</a></p>
+    </div>
+<pre class="code">&lt;script src="/js/flutterman.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+const text = async (r) =&gt; {
+  if (!r.ok) throw new Error(r.status);
+  return r.text();
+};
+const fm = new Flutterman({
+  certificate: () =&gt; fetch('/print/certificate').then(text),
+  sign: (message) =&gt; fetch('/print/sign', {
+    method: 'POST',
+    headers: { 'X-CSRF-Token': csrf },
+    body: message,
+  }).then(text),
+});
+
+const printers = await fm.printers(); // tampilkan sebagai pilihan
+
+await fm.print({
+  printer: chosenPrinter,
+  jobName: 'INV-001',
+  items: [{ type: 'pdf', data: pdfBlob }],
+});
+&lt;/script&gt;</pre>
+  </div>
+</section>
+
+<section id="agents" class="agents">
+  <div class="wrap split">
+    <div>
+      <h2>Biarkan AI agent yang memasangnya</h2>
+      <p>Skill Flutterman mengajari agent seperti Claude Code cara memasang cetak langsung di proyek Anda dengan aman: kunci, endpoint, SDK, sampai pengujiannya.</p>
+      <div class="actions"><a class="button" href="flutterman.skill" download>Unduh flutterman.skill</a></div>
+      <p><a href="https://github.com/hrydi/flutterman/tree/main/skills/flutterman">Lihat isinya</a></p>
+    </div>
+    <div>
+      <p>Di Claude Code, salin ke proyek Anda:</p>
+<pre class="code">git clone --depth 1 https://github.com/hrydi/flutterman
+mkdir -p .claude/skills
+cp -r flutterman/skills/flutterman .claude/skills/</pre>
+      <p>Lalu minta seperti biasa, misalnya:</p>
+<pre class="code wrapped">"tambahkan tombol cetak struk ke printer kasir pakai Flutterman"</pre>
+      <p>Untuk agent lain, arahkan ke <code>skills/flutterman/SKILL.md</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="security">
+  <div class="wrap">
+    <h2>Keamanan</h2>
+    <ul class="facts">
+      <li>Hanya bisa dihubungi dari komputer itu sendiri, bukan dari jaringan.</li>
+      <li>Setiap perintah ditandatangani, berlaku 60 detik, dan tidak bisa diputar ulang.</li>
+      <li>Situs baru selalu menunggu izin pengguna, yang bisa dicabut kapan saja.</li>
+      <li>Isi dokumen ikut diperiksa, jadi tidak bisa diganti di jalan.</li>
+    </ul>
+    <p><a href="https://github.com/hrydi/flutterman#keamanan">Rincian dan batasannya</a></p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Lebih jauh</h2>
+    <div class="table"><table>
+      <tbody>
+        <tr><th scope="row">Desain struk dan faktur</th><td>Raw Print Visual Editor: seret dan lepas, lalu cetak lewat Flutterman. Tidak perlu hafal kode printer.</td><td><a href="https://hrydi.github.io/raw-print-visual-editor/">Buka editor</a></td></tr>
+        <tr><th scope="row">Berbagi printer USB</th><td>Printer yang hanya tersambung ke satu PC bisa dipakai rekan sekantor lewat web app Anda.</td><td><a href="https://github.com/hrydi/flutterman/blob/main/docs/SHARE.md">Baca caranya</a></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <h2>Unduh</h2>
+    <div class="table"><table>
+      <thead><tr><th>Sistem</th><th>Berkas</th><th>Catatan</th></tr></thead>
+      <tbody>
+        <tr><td>Windows</td><td><a href="https://github.com/hrydi/flutterman/releases/latest/download/flutterman-setup.exe">flutterman-setup.exe</a></td><td>Tanpa hak administrator. Pemasangnya belum bersertifikat, jadi SmartScreen bisa memperingatkan: pilih More info, lalu Run anyway.</td></tr>
+        <tr><td>Linux</td><td><a href="https://github.com/hrydi/flutterman/releases/latest/download/flutterman-linux-x64.tar.gz">flutterman-linux-x64.tar.gz</a></td><td>Ekstrak lalu jalankan. Butuh CUPS dan dukungan AppIndicator.</td></tr>
+        <tr><td>macOS</td><td><a href="https://github.com/hrydi/flutterman/releases/latest/download/flutterman-macos.zip">flutterman-macos.zip</a></td><td>Dibangun otomatis, tetapi belum pernah diuji di Mac.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Setelah terpasang, aplikasi memeriksa versi baru dan memperbaruinya dengan satu klik.</p>
+    <p><a href="https://github.com/hrydi/flutterman/releases/latest">Semua rilis dan checksum</a></p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a href="https://github.com/hrydi/flutterman">Kode sumber</a>
+    <a href="https://github.com/hrydi/flutterman/issues">Laporkan masalah</a>
+    <a href="https://hrydi.github.io/raw-print-visual-editor/">Raw Print Visual Editor</a>
+  </div>
+</footer>
+<script src="check.js"></script>
+</body>
+</html>
